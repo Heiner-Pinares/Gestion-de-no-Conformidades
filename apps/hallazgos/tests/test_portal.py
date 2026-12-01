@@ -914,6 +914,50 @@ class Recorridos(TestCase):
             for nombre,contenido in [('fake.png',b'<script>alert(1)</script>'),('mal.exe',b'exe')]:
                 with self.assertRaises(ValidationError): EvidenciaService.subir(usuario=self.usuario,hallazgo=h,archivo=SimpleUploadedFile(nombre,contenido))
 
+    def test_compromiso_acepta_correo_eml_como_evidencia(self):
+        h = self.crear()
+        WorkflowService.continuar_identificacion(usuario=self.usuario, hallazgo=h)
+        h.refresh_from_db()
+        accion = self.accion(h)
+        contenido = (
+            b'From: remitente@example.com\r\n'
+            b'To: responsable@example.com\r\n'
+            b'Subject: Evidencia del compromiso\r\n'
+            b'Date: Tue, 01 Dec 2026 10:00:00 -0500\r\n'
+            b'Message-ID: <evidencia-1@example.com>\r\n'
+            b'MIME-Version: 1.0\r\n'
+            b'Content-Type: text/plain; charset=utf-8\r\n'
+            b'\r\n'
+            b'Confirmacion del seguimiento realizado.\r\n'
+        )
+
+        evidencia = EvidenciaService.subir(
+            usuario=self.usuario,
+            hallazgo=h,
+            accion=accion,
+            archivo=SimpleUploadedFile('correo_seguimiento.eml', contenido, content_type='message/rfc822'),
+            descripcion='Correo de sustento del compromiso.',
+        )
+
+        self.assertEqual(evidencia.mime_type, 'message/rfc822')
+        self.assertEqual(evidencia.nombre_original, 'correo_seguimiento.eml')
+        self.client.force_login(self.usuario)
+        formulario = self.client.get(reverse('accion_seguimiento', args=[accion.pk]))
+        self.assertContains(formulario, '.eml')
+        self.assertContains(formulario, 'PDF, PNG, JPG o EML')
+        descarga = self.client.get(f"{reverse('evidencia_descargar', args=[evidencia.pk])}?ver=1")
+        self.assertEqual(descarga.status_code, 200)
+        self.assertEqual(descarga['Content-Type'], 'message/rfc822')
+        self.assertIn('attachment', descarga['Content-Disposition'])
+
+        with self.assertRaisesMessage(ValidationError, 'correo EML válido'):
+            EvidenciaService.subir(
+                usuario=self.usuario,
+                hallazgo=h,
+                accion=accion,
+                archivo=SimpleUploadedFile('archivo_falso.eml', b'<script>alert(1)</script>'),
+            )
+
     def test_login_csrf_y_urls_por_rol(self):
         self.assertTrue(self.client.login(username='reportante',password='ClaveSoloParaTests-2026!'))
         h=self.crear()

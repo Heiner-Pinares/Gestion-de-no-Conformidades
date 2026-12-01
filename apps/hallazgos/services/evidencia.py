@@ -2,6 +2,8 @@ import hashlib
 import io
 import warnings
 import zipfile
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,8 +21,8 @@ MAX_ARCHIVO = 10 * 1024 * 1024
 def validar_archivo(archivo):
     exigir(archivo is not None and 0 < archivo.size <= MAX_ARCHIVO, "La evidencia debe pesar entre 1 byte y 10 MB.")
     extension = Path(archivo.name).suffix.lower()
-    exigir(extension in {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"},
-           "Se admiten evidencias PDF, DOC, DOCX, XLS, XLSX, PNG y JPEG.")
+    exigir(extension in {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg", ".eml"},
+           "Se admiten evidencias PDF, DOC, DOCX, XLS, XLSX, PNG, JPEG y EML.")
     archivo.seek(0)
     contenido = archivo.read(MAX_ARCHIVO + 1)
     archivo.seek(0)
@@ -42,6 +44,17 @@ def validar_archivo(archivo):
         exigir("[Content_Types].xml" in nombres and requerido in nombres, "El contenido no coincide con la extensión del documento.")
         return ("application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 if extension == ".docx" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    if extension == ".eml":
+        try:
+            mensaje = BytesParser(policy=policy.default).parsebytes(contenido)
+        except (TypeError, ValueError, IndexError) as exc:
+            raise ValidationError("El contenido no corresponde a un correo EML válido.") from exc
+        cabeceras = ("from", "to", "subject", "date", "message-id")
+        exigir(
+            any(mensaje.get(cabecera) for cabecera in cabeceras) and not mensaje.defects,
+            "El contenido no corresponde a un correo EML válido.",
+        )
+        return "message/rfc822"
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)

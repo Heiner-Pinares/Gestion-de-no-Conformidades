@@ -28,7 +28,7 @@
           <label class="efficacy-drop" data-efficacy-drop>
             {{ solicitud_evaluacion_form.archivo }}
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M5 15v4h14v-4"/></svg>
-            <span>Arrastra los archivos aquí o <u>selecciónalos</u><small>PDF, JPG, PNG, DOCX o XLSX · máx. 10 MB por archivo</small></span>
+            <span>Arrastra los archivos aquí o <u>selecciónalos</u><small>PDF, JPG, PNG, DOCX, XLSX o EML · máx. 10 MB por archivo</small></span>
           </label>
           <div class="efficacy-file" data-efficacy-file hidden><span>▧</span><b data-efficacy-file-name></b><small data-efficacy-file-size></small><button type="button" data-efficacy-file-remove>Quitar</button></div>
         </div>
@@ -69,7 +69,7 @@
         <section class="follow-block follow-register"><h3>Registro de seguimiento</h3>
           <div class="follow-fields-row"><label><span>Nuevo estado</span><select class="input" name="estado" required data-follow-state><option value="PENDIENTE">Pendiente</option><option value="EN_PROCESO">En proceso</option><option value="COMPLETADA">Terminado</option><option value="CANCELADA">Cancelado</option></select></label><label><span>Nuevo avance (%)</span><div class="follow-progress-control"><input class="input" type="number" name="porcentaje_avance" min="0" max="100" required data-follow-number><input type="range" min="0" max="100" data-follow-range></div></label><label><span>Fecha de seguimiento</span><input class="input" type="datetime-local" data-follow-date disabled></label></div>
           <label class="follow-comment"><span>Comentario de seguimiento <b>*</b></span><textarea class="input" name="comentario" maxlength="500" required data-follow-comment></textarea><small><b data-follow-count>0</b>/500</small></label>
-          <div><span class="follow-label">Adjuntar evidencia <em>(opcional)</em></span><label class="follow-drop" data-follow-drop><input type="file" name="archivo" accept=".pdf,.png,.jpg,.jpeg" data-follow-file><span class="follow-upload-icon">↥</span><span>Arrastra y suelta un archivo aquí, o haz clic para seleccionar<small>PDF, PNG o JPG. Tamaño máximo: 10 MB.</small></span></label><div class="follow-file" data-follow-file-row hidden><span class="follow-file-icon">DOC</span><span><b data-follow-file-name></b><small data-follow-file-size></small></span><button type="button" data-follow-file-remove aria-label="Quitar archivo">×</button></div></div>
+          <div><span class="follow-label">Adjuntar evidencia <em>(opcional)</em></span><label class="follow-drop" data-follow-drop><input type="file" name="archivo" accept=".pdf,.png,.jpg,.jpeg,.eml" data-follow-file><span class="follow-upload-icon">↥</span><span>Arrastra y suelta un archivo aquí, o haz clic para seleccionar<small>PDF, PNG, JPG o EML. Tamaño máximo: 10 MB.</small></span></label><div class="follow-file" data-follow-file-row hidden><span class="follow-file-icon">DOC</span><span><b data-follow-file-name></b><small data-follow-file-size></small></span><button type="button" data-follow-file-remove aria-label="Quitar archivo">×</button></div></div>
         </section>
       </div>
       <footer class="follow-actions"><button class="btn" type="button" data-follow-close>Cancelar</button><button class="btn primary" type="submit">▣ Guardar seguimiento</button></footer>

@@ -514,7 +514,7 @@ class SeguimientoForm(EstiloForm, forms.Form):
     )
     archivo = forms.FileField(
         label="Adjuntar evidencia", required=False,
-        help_text="PDF, PNG o JPEG; máximo 10 MB.",
+        help_text="PDF, PNG, JPEG o EML; máximo 10 MB.",
     )
 
     def __init__(self, *args, accion=None, **kwargs):
@@ -534,7 +534,7 @@ class SeguimientoForm(EstiloForm, forms.Form):
             "class": "input",
         })
         self.fields["comentario"].widget.attrs.update({"data-follow-comment": ""})
-        self.fields["archivo"].widget.attrs.update({"accept": ".pdf,.png,.jpg,.jpeg", "data-follow-file": ""})
+        self.fields["archivo"].widget.attrs.update({"accept": ".pdf,.png,.jpg,.jpeg,.eml", "data-follow-file": ""})
         self.estilizar()
 
     def clean(self):
@@ -601,7 +601,7 @@ class ReprogramacionForm(EstiloForm, forms.Form):
         self.fields["aprobador"].queryset = aprobadores.order_by("first_name", "last_name", "username")
         self.fields["nueva_fecha"].widget.attrs["min"] = timezone.localdate().isoformat()
         self.fields["archivo"].widget.attrs.update({
-            "accept": ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg", "data-reprogram-file": "",
+            "accept": ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.eml", "data-reprogram-file": "",
         })
         self.fields["motivo"].widget.attrs["data-reprogram-reason"] = ""
         self.estilizar()
@@ -653,7 +653,7 @@ class SolicitudEvaluacionEficaciaForm(EstiloForm, forms.Form):
     )
     archivo = forms.FileField(
         label="Adjuntar evidencia",
-        help_text="PDF, JPG, PNG, DOCX o XLSX; máximo 10 MB por archivo.",
+        help_text="PDF, JPG, PNG, DOCX, XLSX o EML; máximo 10 MB por archivo.",
     )
     comentario = forms.CharField(
         label="Comentario",
@@ -708,7 +708,7 @@ class ComunicacionForm(EstiloForm, forms.ModelForm):
 
 
 class EvidenciaForm(EstiloForm, forms.Form):
-    archivo = forms.FileField(help_text="PDF, PNG o JPEG; máximo 10 MB.")
+    archivo = forms.FileField(help_text="PDF, PNG, JPEG o EML; máximo 10 MB.")
     descripcion = forms.CharField(label="Descripción", required=False, widget=forms.Textarea)
 
     def __init__(self, *args, hallazgo=None, **kwargs):
@@ -742,7 +742,7 @@ class EvidenciaForm(EstiloForm, forms.Form):
 class EvidenciaPlanForm(EstiloForm, forms.Form):
     archivo = forms.FileField(
         label="Archivo",
-        help_text="PDF, DOC, DOCX, XLS, XLSX, PNG o JPEG; máximo 10 MB.",
+        help_text="PDF, DOC, DOCX, XLS, XLSX, PNG, JPEG o EML; máximo 10 MB.",
     )
     descripcion = forms.CharField(
         label="Descripción de la evidencia",

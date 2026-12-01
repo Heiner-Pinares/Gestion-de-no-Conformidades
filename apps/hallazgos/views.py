@@ -1126,9 +1126,10 @@ def evidencia_descargar(request, pk):
     if not puede_ver(request.user, evidencia.hallazgo):
         raise Http404
     try:
+        forzar_descarga = evidencia.mime_type == "message/rfc822"
         respuesta = FileResponse(
             io.BytesIO(bytes(evidencia.contenido_db.contenido)),
-            as_attachment=request.GET.get("ver") != "1",
+            as_attachment=forzar_descarga or request.GET.get("ver") != "1",
             filename=evidencia.nombre_original,
             content_type=evidencia.mime_type,
         )
