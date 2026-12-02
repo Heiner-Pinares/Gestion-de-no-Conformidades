@@ -27,12 +27,12 @@
 
     <section class="admin-dashboard-metrics" aria-label="Resumen general">
       {% for metrica in metricas_admin %}
-        <article class="admin-dashboard-metric metric-{{ metrica.tono }}">
+        <a class="admin-dashboard-metric metric-{{ metrica.tono }}" href="{% url 'hallazgo_buscar' %}{% if metrica.filtro %}?estado={{ metrica.filtro|urlencode }}{% endif %}" aria-label="Ver {{ metrica.etiqueta|lower }}: {{ metrica.valor|default:0 }}">
           <div class="admin-dashboard-metric-head">
             <span class="admin-dashboard-metric-icon">{% include 'includes/admin_icon.html' with icon=metrica.icono %}</span>
             <div><strong>{{ metrica.valor|default:0 }}</strong><span>{{ metrica.etiqueta }}</span><small>{{ metrica.detalle }}</small></div>
           </div>
-        </article>
+        </a>
       {% endfor %}
     </section>
 

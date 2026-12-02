@@ -155,18 +155,22 @@ def inicio(request):
             {
                 "valor": resumen["total"], "etiqueta": "Total hallazgos",
                 "detalle": "Registros del sistema", "tono": "blue", "icono": "document",
+                "filtro": "",
             },
             {
                 "valor": resumen["pendientes"], "etiqueta": "Pendientes",
                 "detalle": "Requieren atención", "tono": "amber", "icono": "clock",
+                "filtro": BuscarHallazgoForm.ESTADO_PENDIENTES,
             },
             {
                 "valor": resumen["en_analisis"], "etiqueta": "En análisis",
                 "detalle": "Análisis de causa raíz", "tono": "purple", "icono": "settings",
+                "filtro": BuscarHallazgoForm.ESTADO_ANALISIS,
             },
             {
                 "valor": resumen["cerrados"], "etiqueta": "Cerrados",
                 "detalle": "Gestión finalizada", "tono": "green", "icono": "check",
+                "filtro": "CERRADO",
             },
         ]
         contexto.update(
@@ -269,7 +273,14 @@ def hallazgo_buscar(request):
         datos = form.cleaned_data
         if datos.get("codigo"):
             qs = qs.filter(Q(codigo__icontains=datos["codigo"]) | Q(titulo__icontains=datos["codigo"]))
-        for nombre in ("estado", "tipo_registro", "proceso"):
+        estado = datos.get("estado")
+        if estado == BuscarHallazgoForm.ESTADO_PENDIENTES:
+            qs = qs.exclude(estado__in=["CERRADO", "CANCELADO"])
+        elif estado == BuscarHallazgoForm.ESTADO_ANALISIS:
+            qs = qs.filter(estado__in=["EN_ANALISIS", "PBI_EN_GESTION"])
+        elif estado:
+            qs = qs.filter(estado=estado)
+        for nombre in ("tipo_registro", "proceso"):
             if datos.get(nombre):
                 qs = qs.filter(**{nombre: datos[nombre]})
         if datos.get("fecha_desde"):

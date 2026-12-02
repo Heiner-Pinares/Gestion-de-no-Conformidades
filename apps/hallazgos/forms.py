@@ -764,6 +764,13 @@ class EvidenciaPlanForm(EstiloForm, forms.Form):
 
 
 class BuscarHallazgoForm(EstiloForm, forms.Form):
+    ESTADO_PENDIENTES = "__PENDIENTES__"
+    ESTADO_ANALISIS = "__ANALISIS__"
+    FILTROS_RESUMEN = (
+        (ESTADO_PENDIENTES, "Pendientes (requieren atención)"),
+        (ESTADO_ANALISIS, "En análisis (incluye gestión PBI)"),
+    )
+
     codigo = forms.CharField(label="Código o título", required=False)
     estado = forms.ChoiceField(choices=[("", "Todos")] + ESTADOS, required=False)
     tipo_registro = forms.ModelChoiceField(label="Tipo", queryset=TipoRegistro.objects.all(), required=False)
@@ -780,6 +787,7 @@ class BuscarHallazgoForm(EstiloForm, forms.Form):
                 disponibles.add(solicitado)
             self.fields["estado"].choices = [
                 ("", "Todos"),
+                *self.FILTROS_RESUMEN,
                 *[
                     (codigo, etiqueta)
                     for codigo, etiqueta in ESTADOS

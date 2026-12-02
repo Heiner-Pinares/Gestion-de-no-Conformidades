@@ -18,7 +18,7 @@ from apps.accounts.models import Usuario
 from apps.accounts.permissions import puede_gestionar, puede_ver
 from apps.catalogos.models import AuditoriaAdministracion, CategoriaCausa, ConfiguracionUrgencia, FuenteDeteccion, MatrizPrioridad, PreguntaCausa, Proceso, Subproceso, TipoRegistro, Urgencia
 from apps.catalogos.services import actividades_queryset
-from apps.hallazgos.forms import HallazgoForm
+from apps.hallazgos.forms import BuscarHallazgoForm, HallazgoForm
 from apps.hallazgos.importacion_masiva import _leer_xlsx
 from apps.hallazgos.models import Accion, CicloTratamiento, CorrelativoSAC, Hallazgo, HistorialHallazgo, Notificacion
 from apps.hallazgos.selectors import acciones_disponibles, hallazgos_visibles, timeline_hallazgo
@@ -1091,26 +1091,54 @@ class Recorridos(TestCase):
     def test_panel_administrativo_cuenta_como_pendientes_todos_los_hallazgos_abiertos(self):
         borrador = self.crear(titulo='Pendiente en identificación')
         analisis = self.crear(titulo='Pendiente en análisis')
+        pbi = self.crear(titulo='Pendiente en gestión PBI')
         cerrado = self.crear(titulo='Hallazgo cerrado')
         Hallazgo.objects.filter(pk=analisis.pk).update(estado='EN_ANALISIS')
+        Hallazgo.objects.filter(pk=pbi.pk).update(estado='PBI_EN_GESTION')
         Hallazgo.objects.filter(pk=cerrado.pk).update(estado='CERRADO')
 
         self.client.force_login(self.admin)
         respuesta = self.client.get(reverse('inicio'))
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(respuesta.context['resumen']['total'], 3)
-        self.assertEqual(respuesta.context['resumen']['pendientes'], 2)
+        self.assertEqual(respuesta.context['resumen']['total'], 4)
+        self.assertEqual(respuesta.context['resumen']['pendientes'], 3)
         self.assertEqual(respuesta.context['resumen']['pendientes_validacion'], 0)
-        self.assertEqual(respuesta.context['resumen']['en_analisis'], 1)
+        self.assertEqual(respuesta.context['resumen']['en_analisis'], 2)
         self.assertEqual(respuesta.context['resumen']['cerrados'], 1)
         metricas = {item['etiqueta']: item['valor'] for item in respuesta.context['metricas_admin']}
         self.assertEqual(metricas, {
-            'Total hallazgos': 3,
-            'Pendientes': 2,
-            'En análisis': 1,
+            'Total hallazgos': 4,
+            'Pendientes': 3,
+            'En análisis': 2,
             'Cerrados': 1,
         })
+        self.assertContains(
+            respuesta,
+            f"?estado={BuscarHallazgoForm.ESTADO_PENDIENTES}",
+        )
+        self.assertContains(
+            respuesta,
+            f"?estado={BuscarHallazgoForm.ESTADO_ANALISIS}",
+        )
+        self.assertContains(respuesta, "?estado=CERRADO")
+
+        pendientes = self.client.get(reverse('hallazgo_buscar'), {
+            'estado': BuscarHallazgoForm.ESTADO_PENDIENTES,
+        })
+        self.assertEqual(pendientes.context['page_obj'].paginator.count, 3)
+        self.assertEqual(
+            pendientes.context['form']['estado'].value(),
+            BuscarHallazgoForm.ESTADO_PENDIENTES,
+        )
+
+        en_analisis = self.client.get(reverse('hallazgo_buscar'), {
+            'estado': BuscarHallazgoForm.ESTADO_ANALISIS,
+        })
+        self.assertEqual(en_analisis.context['page_obj'].paginator.count, 2)
+
+        cerrados = self.client.get(reverse('hallazgo_buscar'), {'estado': 'CERRADO'})
+        self.assertEqual(cerrados.context['page_obj'].paginator.count, 1)
 
     def test_post_registro_no_acepta_estado_sac_del_cliente(self):
         d=self.datos();d={k:(v.pk if hasattr(v,'pk') else v) for k,v in d.items()};d.update(aplica_impacto='on',codigo='SAC-FALSO',estado='CERRADO')
