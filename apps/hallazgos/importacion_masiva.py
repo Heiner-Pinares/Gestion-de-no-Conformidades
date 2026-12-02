@@ -635,13 +635,7 @@ class ImportadorMasivo:
         self.usuarios = {}
         self.usuarios_ambiguos = set()
         for usuario in usuarios:
-            alias = [
-                usuario.username,
-                usuario.codigo_comunicacion,
-                usuario.email,
-                usuario.get_full_name(),
-                usuario.corporate_identifier,
-            ]
+            alias = [usuario.username, usuario.email, usuario.get_full_name(), usuario.corporate_identifier]
             for valor in alias:
                 clave = _clave_busqueda(valor)
                 if not clave:

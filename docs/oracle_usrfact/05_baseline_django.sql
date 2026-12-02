@@ -3,7 +3,7 @@ PROMPT [5/9] Linea base de migraciones Django
 -- La estructura final ya fue creada por los scripts 01 a 04.
 -- Estas filas evitan que Django intente recrear el esquema al iniciar.
 -- La lista fue comparada con el grafo de migraciones del codigo entregado:
--- 57 migraciones, sin faltantes ni sobrantes. No es una lista generica.
+-- 56 migraciones, sin faltantes ni sobrantes. No es una lista generica.
 
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0001_initial', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0002_alter_usuario_options', LOCALTIMESTAMP);
@@ -11,7 +11,6 @@ INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0004_usuario_direccion_usuario_gerencia_usuario_jefe', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0005_usuariorol', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0006_alter_usuario_table_alter_usuariorol_table', LOCALTIMESTAMP);
-INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0007_usuario_codigo_comunicacion', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('auth', '0001_initial', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('auth', '0002_alter_permission_name_max_length', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('auth', '0003_alter_user_email_max_length', LOCALTIMESTAMP);
@@ -65,4 +64,4 @@ INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('sessions', '0
 
 COMMIT;
 
-PROMPT OK: 57 migraciones Django registradas como linea base.
+PROMPT OK: 56 migraciones Django registradas como linea base.

@@ -5,7 +5,7 @@
 Django 5.2 LTS, Python 3.12, PostgreSQL real. Todas las apps `apps.<nombre>`.
 
 ## Accounts
-Usuario(AbstractUser): area, cargo, codigo_comunicacion (código C único nullable), corporate_identifier (único nullable).
+Usuario(AbstractUser): area, cargo, corporate_identifier (único nullable).
 Permisos funcionales en Usuario.Meta.permissions: registrar_hallazgo, validar_hallazgo, gestionar_tratamiento, evaluar_eficacia, cerrar_hallazgo, ver_todos_hallazgos, administrar_plataforma.
 Permisos se consultan `accounts.<codename>`. Roles USUARIO, VALIDADOR, ADMINISTRADOR. Admin no recibe validar/gestionar/evaluar/cerrar automáticamente.
 Funciones `apps.accounts.permissions.es_administrador(user)`, `es_validador(user)`, `puede_ver(user,hallazgo)`, `puede_gestionar(user,hallazgo)` (responsable con permiso registrar o validador asignado), `puede_validar(user,hallazgo)` (permiso y Proceso.validadores; nunca autor). Superuser técnico no puede autovalidar.

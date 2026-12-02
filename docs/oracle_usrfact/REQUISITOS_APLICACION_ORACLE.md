@@ -40,7 +40,7 @@ Las tablas pertenecen a `USRFACT`.
 
 ## Migraciones
 
-No debe ejecutarse el historial antiguo de migraciones para crear esta base. `05_baseline_django.sql` registra las 57 migraciones vigentes después de que los scripts hayan creado la estructura final.
+No debe ejecutarse el historial antiguo de migraciones para crear esta base. `05_baseline_django.sql` registra las 56 migraciones vigentes después de que los scripts hayan creado la estructura final.
 
 Para cambios futuros, el equipo debe entregar al DBA un script Oracle versionado y, después de aprobarlo, registrar la nueva migración. No se debe usar `migrate --fake` sin comparar antes el esquema real.
 

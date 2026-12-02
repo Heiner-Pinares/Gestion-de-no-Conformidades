@@ -12,7 +12,7 @@
 --
 -- Los campos JSON usan NCLOB intencionalmente porque es el tipo de JSONField
 -- del backend Oracle de Django 5.2. La prevalidacion lo prueba antes del DDL
--- definitivo. Las 57 filas de migraciones coinciden con el codigo entregado.
+-- definitivo. Las 56 filas de migraciones coinciden con el codigo entregado.
 -- ============================================================================
 
 SET DEFINE OFF
@@ -202,7 +202,6 @@ CREATE TABLE tbl_usuario_nc (
     last_login            TIMESTAMP(6),
     is_superuser          NUMBER(1) DEFAULT 0 NOT NULL,
     username              NVARCHAR2(150) NOT NULL,
-    codigo_comunicacion   NVARCHAR2(20),
     first_name            NVARCHAR2(150),
     last_name             NVARCHAR2(150),
     email                 NVARCHAR2(254),
@@ -218,7 +217,6 @@ CREATE TABLE tbl_usuario_nc (
     jefe_id               NUMBER(19),
     CONSTRAINT pk_usuario_nc PRIMARY KEY (id),
     CONSTRAINT uk_usuario_username_nc UNIQUE (username),
-    CONSTRAINT uk_usuario_codigo_com_nc UNIQUE (codigo_comunicacion),
     CONSTRAINT uk_usuario_corp_nc UNIQUE (corporate_identifier),
     CONSTRAINT ck_usr_super_nc CHECK (is_superuser IN (0, 1)),
     CONSTRAINT ck_usr_staff_nc CHECK (is_staff IN (0, 1)),
@@ -1373,7 +1371,7 @@ PROMPT [5/9] Linea base de migraciones Django
 -- La estructura final ya fue creada por los scripts 01 a 04.
 -- Estas filas evitan que Django intente recrear el esquema al iniciar.
 -- La lista fue comparada con el grafo de migraciones del codigo entregado:
--- 57 migraciones, sin faltantes ni sobrantes. No es una lista generica.
+-- 56 migraciones, sin faltantes ni sobrantes. No es una lista generica.
 
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0001_initial', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0002_alter_usuario_options', LOCALTIMESTAMP);
@@ -1381,7 +1379,6 @@ INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0004_usuario_direccion_usuario_gerencia_usuario_jefe', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0005_usuariorol', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0006_alter_usuario_table_alter_usuariorol_table', LOCALTIMESTAMP);
-INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('accounts', '0007_usuario_codigo_comunicacion', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('auth', '0001_initial', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('auth', '0002_alter_permission_name_max_length', LOCALTIMESTAMP);
 INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('auth', '0003_alter_user_email_max_length', LOCALTIMESTAMP);
@@ -1435,7 +1432,7 @@ INSERT INTO tbl_django_migrations_nc (app, name, applied) VALUES ('sessions', '0
 
 COMMIT;
 
-PROMPT OK: 57 migraciones Django registradas como linea base.
+PROMPT OK: 56 migraciones Django registradas como linea base.
 -- FIN DEL MODULO INTEGRADO: 05_baseline_django.sql
 
 -- ============================================================================
@@ -1930,9 +1927,9 @@ BEGIN
     END IF;
 
     SELECT COUNT(*) INTO v_total FROM tbl_django_migrations_nc;
-    IF v_total <> 57 THEN
+    IF v_total <> 56 THEN
         RAISE_APPLICATION_ERROR(-20315,
-            'La linea base Django debe contener 57 migraciones y contiene ' || v_total || '.');
+            'La linea base Django debe contener 56 migraciones y contiene ' || v_total || '.');
     END IF;
 
     SELECT COUNT(*) INTO v_total
@@ -1965,7 +1962,7 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20314, 'El contenido de evidencias no quedó como BLOB.');
     END IF;
 
-    DBMS_OUTPUT.PUT_LINE('OK: 24 tablas, 44 FK, 22 identidades, 41 indices, 11 triggers, 57 migraciones base y 96 permisos DML para USRFACSOP validados.');
+    DBMS_OUTPUT.PUT_LINE('OK: 24 tablas, 44 FK, 22 identidades, 41 indices, 11 triggers, 56 migraciones base y 96 permisos DML para USRFACSOP validados.');
 END;
 /
 

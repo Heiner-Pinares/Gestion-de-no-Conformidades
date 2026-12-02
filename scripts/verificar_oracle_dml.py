@@ -260,7 +260,7 @@ def main() -> int:
             "el portal mantiene sus valores técnicos mediante DML."
         )
     print(
-        "OK ORACLE DML: 24 tablas, 230 columnas, 96 permisos DML, "
+        "OK ORACLE DML: 24 tablas, 229 columnas, 96 permisos DML, "
         f"{len(migraciones_bd)} migraciones, "
         f"{len(TRIGGERS_REQUERIDOS) - len(faltantes_trigger)} triggers y evidencias BLOB."
     )

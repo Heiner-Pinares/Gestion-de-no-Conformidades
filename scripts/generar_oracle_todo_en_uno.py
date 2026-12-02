@@ -38,7 +38,7 @@ CABECERA = """-- ===============================================================
 --
 -- Los campos JSON usan NCLOB intencionalmente porque es el tipo de JSONField
 -- del backend Oracle de Django 5.2. La prevalidacion lo prueba antes del DDL
--- definitivo. Las 57 filas de migraciones coinciden con el codigo entregado.
+-- definitivo. Las 56 filas de migraciones coinciden con el codigo entregado.
 -- ============================================================================
 
 SET DEFINE OFF
