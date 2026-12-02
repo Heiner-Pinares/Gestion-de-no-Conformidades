@@ -136,7 +136,7 @@ Antes de cada entrega puede comprobar los archivos versionados con:
 .\.venv\Scripts\python.exe run.py check
 ```
 
-El comando muestra solamente el servicio, la versión Oracle, el modo Thick, el usuario y el esquema conectados. Comprueba 24 tablas, 229 columnas, 96 permisos DML, 11 triggers válidos y habilitados, el BLOB de evidencias, catálogos mínimos y que las 56 migraciones registradas coincidan exactamente con el checkout. También ejecuta `django check --deploy`. Nunca imprime la contraseña ni el DSN.
+El comando muestra solamente el servicio, la versión Oracle, el modo Thick, el usuario y el esquema conectados. Comprueba 24 tablas, 230 columnas, 96 permisos DML, 11 triggers válidos y habilitados, el BLOB de evidencias, catálogos mínimos y que las 57 migraciones registradas coincidan exactamente con el checkout. También ejecuta `django check --deploy`. Nunca imprime la contraseña ni el DSN.
 
 ## 6. Crear el primer superusuario
 

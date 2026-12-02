@@ -125,9 +125,9 @@ BEGIN
     END IF;
 
     SELECT COUNT(*) INTO v_total FROM tbl_django_migrations_nc;
-    IF v_total <> 56 THEN
+    IF v_total <> 57 THEN
         RAISE_APPLICATION_ERROR(-20315,
-            'La linea base Django debe contener 56 migraciones y contiene ' || v_total || '.');
+            'La linea base Django debe contener 57 migraciones y contiene ' || v_total || '.');
     END IF;
 
     SELECT COUNT(*) INTO v_total
@@ -160,7 +160,7 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20314, 'El contenido de evidencias no quedó como BLOB.');
     END IF;
 
-    DBMS_OUTPUT.PUT_LINE('OK: 24 tablas, 44 FK, 22 identidades, 41 indices, 11 triggers, 56 migraciones base y 96 permisos DML para USRFACSOP validados.');
+    DBMS_OUTPUT.PUT_LINE('OK: 24 tablas, 44 FK, 22 identidades, 41 indices, 11 triggers, 57 migraciones base y 96 permisos DML para USRFACSOP validados.');
 END;
 /
 

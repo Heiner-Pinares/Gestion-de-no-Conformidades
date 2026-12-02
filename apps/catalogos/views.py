@@ -104,7 +104,8 @@ def usuarios(request):
     ).order_by("username")
     if q:
         qs = qs.filter(
-            Q(username__icontains=q) | Q(first_name__icontains=q)
+            Q(username__icontains=q) | Q(codigo_comunicacion__icontains=q)
+            | Q(first_name__icontains=q)
             | Q(last_name__icontains=q) | Q(email__icontains=q)
             | Q(cargo__icontains=q) | Q(area__icontains=q)
             | Q(gerencia__icontains=q) | Q(direccion__icontains=q)
@@ -135,6 +136,7 @@ def usuario_crear(request):
             guardar_procesos_validador(obj, procesos)
             registrar_auditoria(request.user, "Usuario", obj.pk, "crear", {}, {
                 "username": obj.username,
+                "codigo_comunicacion": obj.codigo_comunicacion,
                 "roles": obj.roles,
                 "procesos_validacion": [proceso.pk for proceso in procesos],
             })
@@ -160,7 +162,7 @@ def usuario_editar(request, pk):
             if actual.has_role("ADMINISTRADOR") and not conserva_admin and not otros_admin:
                 form.add_error(None, "Debe permanecer al menos un administrador activo.")
             else:
-                antes = serializar(actual, ["first_name", "last_name", "email", "area", "gerencia", "direccion", "cargo", "jefe", "is_active"])
+                antes = serializar(actual, ["codigo_comunicacion", "first_name", "last_name", "email", "area", "gerencia", "direccion", "cargo", "jefe", "is_active"])
                 antes["roles"] = actual.roles
                 antes["procesos_validacion"] = list(
                     ProcesoValidador.objects.filter(usuario=actual).values_list(
@@ -171,7 +173,7 @@ def usuario_editar(request, pk):
                 guardado.set_roles(roles)
                 procesos = form.cleaned_data["procesos_validacion"]
                 guardar_procesos_validador(guardado, procesos)
-                despues = serializar(guardado, ["first_name", "last_name", "email", "area", "gerencia", "direccion", "cargo", "jefe", "is_active"])
+                despues = serializar(guardado, ["codigo_comunicacion", "first_name", "last_name", "email", "area", "gerencia", "direccion", "cargo", "jefe", "is_active"])
                 despues["roles"] = roles
                 despues["procesos_validacion"] = [proceso.pk for proceso in procesos]
                 registrar_auditoria(request.user, "Usuario", pk, "actualizar", antes, despues)

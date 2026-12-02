@@ -117,6 +117,11 @@ def preparar_filas(ruta):
         faltantes = [clave for clave in ("codigo", "email", "nombre", "area") if not datos[clave]]
         if faltantes:
             raise CommandError(f"Fila {numero}: faltan {', '.join(faltantes)}.")
+        datos["codigo"] = datos["codigo"].upper()
+        if not re.fullmatch(r"C\d+", datos["codigo"]):
+            raise CommandError(
+                f"Fila {numero}: el código de comunicación debe tener el formato C seguido de números."
+            )
         datos["fila"] = numero
         resultado.append(datos)
     if not resultado:
@@ -312,6 +317,7 @@ class Command(BaseCommand):
                     usuario.password = claves_preparadas[perfil["fila"]]
                     claves += 1
                 usuario.username = perfil["username"]
+                usuario.codigo_comunicacion = perfil["codigo"]
                 # Esta importación define cuentas operativas. El rol queda
                 # exactamente como USUARIO incluso si la cuenta ya existía.
                 usuario.roles = ["USUARIO"]

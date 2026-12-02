@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.core.validators import RegexValidator
 from django.db import models, router, transaction
 
 
@@ -19,6 +20,20 @@ class Usuario(AbstractUser):
     gerencia = models.CharField(max_length=150, blank=True)
     direccion = models.CharField("dirección", max_length=150, blank=True)
     cargo = models.CharField(max_length=150, blank=True)
+    codigo_comunicacion = models.CharField(
+        "código C",
+        max_length=20,
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[
+            RegexValidator(
+                regex=r"^[Cc]\d+$",
+                message="Ingrese un código C válido, por ejemplo C27826.",
+            ),
+        ],
+        help_text="Código corporativo de comunicación, por ejemplo C27826.",
+    )
     jefe = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="colaboradores",
@@ -42,8 +57,19 @@ class Usuario(AbstractUser):
     def __str__(self):
         return self.get_full_name() or self.username
 
+    def clean(self):
+        super().clean()
+        self.codigo_comunicacion = (
+            self.codigo_comunicacion.strip().upper()
+            if self.codigo_comunicacion else None
+        )
+
     def save(self, *args, **kwargs):
         self.corporate_identifier = self.corporate_identifier or None
+        self.codigo_comunicacion = (
+            self.codigo_comunicacion.strip().upper()
+            if self.codigo_comunicacion else None
+        )
         self.roles = sorted(set(self.roles or []))
         update_fields = kwargs.get("update_fields")
         sincronizar_roles = self._state.adding or update_fields is None or "roles" in update_fields

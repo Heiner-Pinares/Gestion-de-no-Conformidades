@@ -5,10 +5,10 @@ Fecha de revisión: 09/10/2026.
 ## Pruebas completadas
 
 - Validador estático `scripts/validar_oracle_usrfact.py`: aprobado.
-- Inventario: 24 tablas y 229 columnas, comparadas con el esquema PostgreSQL vigente.
+- Inventario: 24 tablas y 230 columnas, comparadas con el esquema PostgreSQL vigente.
 - Integridad: 44 claves foráneas, 22 identidades, 22 reajustes de identidad, 41 índices explícitos y 11 triggers.
 - Datos base: 29 catálogos, 1 configuración de impacto, 2 configuraciones de urgencia, 9 combinaciones de prioridad y 32 preguntas 6M.
-- Línea base Django: las 56 filas coinciden exactamente con las 56 migraciones disponibles de las aplicaciones instaladas.
+- Línea base Django: las 57 filas coinciden exactamente con las 57 migraciones disponibles de las aplicaciones instaladas.
 - Prevalidación Oracle: antes de crear objetos definitivos se exige `CREATE TRIGGER` directamente sobre `USRFACT`; luego se crea una tabla temporal y se prueban `NCLOB IS JSON (STRICT)`, un trigger de fila sobre `INSERT OR UPDATE` y el índice único condicional que permite varios `NULL`. Los objetos temporales se eliminan al terminar.
 - Permisos: cobertura estática exacta de 24 tablas × 4 privilegios para `USRFACSOP` = 96 privilegios.
 - Instalador autocontenido `INSTALAR_USRFACT_TODO_EN_UNO.sql`: contiene íntegramente y en orden los diez módulos de instalación, no usa `@`/`@@` y termina con un único `EXIT SUCCESS`.

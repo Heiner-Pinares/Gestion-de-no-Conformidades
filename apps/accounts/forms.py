@@ -42,20 +42,26 @@ def validar_procesos_validacion(formulario, datos):
     return datos
 
 
+class CodigoComunicacionMixin:
+    def clean_codigo_comunicacion(self):
+        codigo = (self.cleaned_data.get("codigo_comunicacion") or "").strip().upper()
+        return codigo or None
+
+
 class AccesoForm(AuthenticationForm):
     username = forms.CharField(label="Usuario de acceso", widget=forms.TextInput(attrs={"class": "input", "autocomplete": "username"}))
     password = forms.CharField(label="Contraseña", strip=False, widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "current-password"}))
     recordarme = forms.BooleanField(label="Recordarme", required=False)
 
 
-class UsuarioCreacionForm(UserCreationForm):
+class UsuarioCreacionForm(CodigoComunicacionMixin, UserCreationForm):
     roles = forms.MultipleChoiceField(choices=ROLES, widget=forms.CheckboxSelectMultiple)
 
     class Meta(UserCreationForm.Meta):
         model = Usuario
         fields = (
-            "username", "first_name", "last_name", "email", "area", "gerencia",
-            "direccion", "cargo", "jefe",
+            "username", "codigo_comunicacion", "first_name", "last_name", "email",
+            "area", "gerencia", "direccion", "cargo", "jefe",
         )
 
     def __init__(self, *args, **kwargs):
@@ -66,14 +72,14 @@ class UsuarioCreacionForm(UserCreationForm):
         return validar_procesos_validacion(self, super().clean())
 
 
-class UsuarioEdicionForm(forms.ModelForm):
+class UsuarioEdicionForm(CodigoComunicacionMixin, forms.ModelForm):
     roles = forms.MultipleChoiceField(choices=ROLES, widget=forms.CheckboxSelectMultiple)
 
     class Meta:
         model = Usuario
         fields = (
-            "first_name", "last_name", "email", "area", "gerencia", "direccion",
-            "cargo", "jefe", "is_active",
+            "codigo_comunicacion", "first_name", "last_name", "email", "area",
+            "gerencia", "direccion", "cargo", "jefe", "is_active",
         )
 
     def __init__(self, *args, **kwargs):

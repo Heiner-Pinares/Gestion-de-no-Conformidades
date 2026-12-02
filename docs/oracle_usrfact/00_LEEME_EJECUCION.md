@@ -36,11 +36,11 @@ El archivo único fija la sesión en UTC y ejecuta, en este orden:
 3. `02_relaciones_indices.sql`: crea las 44 relaciones foráneas y los índices de consulta/FK.
 4. `03_triggers_integridad.sql`: crea valores JSON predeterminados y sincroniza roles y validadores.
 5. `04_datos_base.sql`: registra catálogos, matrices y las 32 preguntas 6M necesarias para operar.
-6. `05_baseline_django.sql`: registra las 56 migraciones vigentes, para impedir que Django intente recrear las tablas.
+6. `05_baseline_django.sql`: registra las 57 migraciones vigentes, para impedir que Django intente recrear las tablas.
 7. `06_ajustar_identidades.sql`: coloca las 22 identidades por encima de los IDs cargados explícitamente.
 8. `07_permisos.sql`: otorga `SELECT`, `INSERT`, `UPDATE` y `DELETE` a `USRFACSOP`.
 9. `08_prueba_humo.sql`: prueba las 24 tablas, relaciones, identidades, JSON, BLOB y triggers; al final revierte todos sus datos temporales.
-10. `09_validacion_final.sql`: exige 24 tablas, 44 FK, 22 identidades, 56 migraciones base, objetos válidos, secuencias seguras y los 96 permisos DML.
+10. `09_validacion_final.sql`: exige 24 tablas, 44 FK, 22 identidades, 57 migraciones base, objetos válidos, secuencias seguras y los 96 permisos DML.
 
 `99_desinstalar.sql` se entrega únicamente para ambientes descartables. No forma parte de la instalación.
 

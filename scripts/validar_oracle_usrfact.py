@@ -218,7 +218,7 @@ def main() -> int:
         r"VALUES\s*\('([^']+)',\s*'([^']+)',\s*LOCALTIMESTAMP\)\s*;",
         baseline, re.I | re.S,
     )
-    exigir(len(migraciones) == 56, f"La línea base debe contener 56 migraciones y contiene {len(migraciones)}.")
+    exigir(len(migraciones) == 57, f"La línea base debe contener 57 migraciones y contiene {len(migraciones)}.")
     exigir(len(migraciones) == len(set(migraciones)), "Hay migraciones duplicadas en la línea base Django.")
 
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
@@ -264,9 +264,9 @@ def main() -> int:
         exigir(sqlparse.parse(texto), f"No fue posible tokenizar {nombre}.")
 
     print(
-        "OK ESTATICO: 24 tablas, 229 columnas, 44 FK, 22 identidades, "
+        "OK ESTATICO: 24 tablas, 230 columnas, 44 FK, 22 identidades, "
         "41 indices, 11 triggers, 22 identidades ajustadas, 29 catalogos, 9 prioridades, "
-        "32 preguntas, 56 migraciones base y 96 permisos DML para USRFACSOP."
+        "32 preguntas, 57 migraciones base y 96 permisos DML para USRFACSOP."
     )
     return 0
 

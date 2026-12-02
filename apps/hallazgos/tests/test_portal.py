@@ -1329,6 +1329,7 @@ class Recorridos(TestCase):
         self.client.force_login(self.admin)
         respuesta = self.client.post(reverse('usuario_crear'), {
             'username': 'nuevo.usuario',
+            'codigo_comunicacion': 'c27826',
             'first_name': 'Nuevo',
             'last_name': 'Usuario',
             'email': 'nuevo.usuario@claro.com.pe',
@@ -1344,11 +1345,15 @@ class Recorridos(TestCase):
 
         self.assertRedirects(respuesta, reverse('usuarios'))
         creado = Usuario.objects.get(username='nuevo.usuario')
+        self.assertEqual(creado.codigo_comunicacion, 'C27826')
         self.assertEqual(creado.roles, ['USUARIO'])
         self.assertTrue(creado.check_password('Clave-Segura-Portal-2026!'))
         self.assertTrue(AuditoriaAdministracion.objects.filter(
             entidad='Usuario', objeto=str(creado.pk), accion='crear',
         ).exists())
+
+        listado = self.client.get(reverse('usuarios'), {'q': 'C27826'})
+        self.assertContains(listado, 'nuevo.usuario')
 
     def test_urgencia_por_jefatura_y_configuracion_administrativa(self):
         from apps.catalogos.models import AuditoriaAdministracion

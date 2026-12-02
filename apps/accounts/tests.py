@@ -223,6 +223,11 @@ class ImportarUsuariosOperacionesTests(TestCase):
         self.assertEqual((primero.username, segundo.username, jefa.username), (
             "carlos.farfan", "carlos.farfan.2", "maria.gomez",
         ))
+        self.assertEqual((
+            primero.codigo_comunicacion,
+            segundo.codigo_comunicacion,
+            jefa.codigo_comunicacion,
+        ), ("C10001", "C10002", "C10003"))
         self.assertTrue(primero.check_password("C10001"))
         self.assertTrue(segundo.check_password("C10002"))
         self.assertEqual(primero.pk, existente.pk)
