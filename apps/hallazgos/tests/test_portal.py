@@ -978,6 +978,43 @@ class Recorridos(TestCase):
         self.assertEqual(seguro.post(reverse('hallazgo_crear'),{}).status_code,403)
         self.assertEqual(self.client.get(reverse('logout')).status_code,405)
 
+    def test_validaciones_unifica_revision_y_filtra_desde_los_indicadores(self):
+        en_revision = self.crear(titulo='Caso con requisitos pendientes')
+        self.inmediata(en_revision)
+        self.paso(en_revision, 'enviar_verificacion')
+
+        listo = self.crear(titulo='Caso listo para cerrar')
+        self.inmediata(listo)
+        self.verificar(listo)
+
+        cerrado = self.crear(titulo='Caso cerrado')
+        self.inmediata(cerrado)
+        self.verificar(cerrado)
+        self.paso(cerrado, 'cerrar', self.admin)
+
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('validaciones_admin'))
+        self.assertEqual(respuesta.context['vista_validacion'], 'revision')
+        self.assertEqual(respuesta.context['resumen_validaciones'], {
+            'listos': 1,
+            'en_revision': 1,
+            'cerrados': 1,
+        })
+        self.assertContains(respuesta, en_revision.codigo)
+        self.assertNotContains(respuesta, listo.codigo)
+        self.assertNotContains(respuesta, cerrado.codigo)
+        self.assertNotContains(respuesta, 'En verificación')
+
+        respuesta_listos = self.client.get(reverse('validaciones_admin'), {'vista': 'listos'})
+        self.assertEqual(respuesta_listos.context['pagina'].paginator.count, 1)
+        self.assertContains(respuesta_listos, listo.codigo)
+        self.assertNotContains(respuesta_listos, en_revision.codigo)
+
+        respuesta_cerrados = self.client.get(reverse('validaciones_admin'), {'vista': 'cerrados'})
+        self.assertEqual(respuesta_cerrados.context['pagina'].paginator.count, 1)
+        self.assertContains(respuesta_cerrados, cerrado.codigo)
+        self.assertContains(respuesta_cerrados, 'Cerrado')
+
     def test_indicadores_usan_hallazgos_compromisos_anio_y_jefatura_reales(self):
         self.proceso.gerencia = 'Facturación'
         self.proceso.save(update_fields=['gerencia'])

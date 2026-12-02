@@ -446,7 +446,11 @@ def validaciones_admin(request):
     """Bandeja administrativa del paso 4; no interviene en la identificación."""
     if not es_administrador(request.user):
         raise PermissionDenied
-    qs = hallazgos_visibles(request.user).filter(estado="EN_VERIFICACION")
+    vista = request.GET.get("vista", "revision").strip().lower()
+    if vista not in {"revision", "listos", "cerrados"}:
+        vista = "revision"
+
+    qs = hallazgos_visibles(request.user)
     prioridad = request.GET.get("prioridad", "").strip()
     desde = request.GET.get("desde", "").strip()
     hasta = request.GET.get("hasta", "").strip()
@@ -457,9 +461,10 @@ def validaciones_admin(request):
     if hasta:
         qs = qs.filter(fecha_registro__date__lte=hasta)
 
-    casos = list(qs.order_by("-fecha_registro"))
-    listos = 0
-    for hallazgo in casos:
+    casos_en_verificacion = list(qs.filter(estado="EN_VERIFICACION").order_by("-fecha_registro"))
+    casos_listos = []
+    casos_en_revision = []
+    for hallazgo in casos_en_verificacion:
         ciclo = hallazgo.ciclo_actual
         ultima = ciclo.evaluaciones.first() if ciclo else None
         actividades_vigentes = ciclo.acciones.exclude(estado="CANCELADA") if ciclo else None
@@ -470,7 +475,25 @@ def validaciones_admin(request):
             and ultima
             and ultima.resultado == "EFICAZ"
         )
-        listos += hallazgo.listo_para_cierre
+        if hallazgo.listo_para_cierre:
+            casos_listos.append(hallazgo)
+        else:
+            casos_en_revision.append(hallazgo)
+
+    casos_cerrados = list(qs.filter(estado="CERRADO").order_by("-fecha_registro"))
+    casos_por_vista = {
+        "revision": casos_en_revision,
+        "listos": casos_listos,
+        "cerrados": casos_cerrados,
+    }
+    casos = casos_por_vista[vista]
+
+    def enlace_vista(destino):
+        parametros = request.GET.copy()
+        parametros["vista"] = destino
+        parametros.pop("page", None)
+        return f"{reverse('validaciones_admin')}?{parametros.urlencode()}"
+
     pagina = Paginator(casos, 8).get_page(request.GET.get("page"))
     filtros = request.GET.copy()
     filtros.pop("page", None)
@@ -480,11 +503,16 @@ def validaciones_admin(request):
         "prioridad": prioridad,
         "desde": desde,
         "hasta": hasta,
+        "vista_validacion": vista,
+        "enlaces_validacion": {
+            "revision": enlace_vista("revision"),
+            "listos": enlace_vista("listos"),
+            "cerrados": enlace_vista("cerrados"),
+        },
         "resumen_validaciones": {
-            "pendientes": len(casos),
-            "listos": listos,
-            "en_revision": len(casos) - listos,
-            "cerrados": hallazgos_visibles(request.user).filter(estado="CERRADO").count(),
+            "listos": len(casos_listos),
+            "en_revision": len(casos_en_revision),
+            "cerrados": len(casos_cerrados),
         },
     })
 
