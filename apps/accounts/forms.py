@@ -88,8 +88,9 @@ class AccesoForm(AuthenticationForm):
         return self.cleaned_data
 
 
-class CodigoDirectorioMixin:
-    codigo_directorio = forms.CharField(
+def campo_codigo_directorio():
+    """Crea una instancia independiente del campo usado por cada formulario."""
+    return forms.CharField(
         label="Código de Active Directory",
         required=False,
         max_length=6,
@@ -100,8 +101,17 @@ class CodigoDirectorioMixin:
         widget=forms.TextInput(attrs={"class": "input", "placeholder": "C12345"}),
     )
 
+
+class CodigoDirectorioMixin:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Este mixin no hereda del metaclass declarativo de Django. El campo
+        # debe agregarse expresamente para que exista tanto en creación como
+        # en edición. Antes solo se advertía el problema al abrir un usuario
+        # ya vinculado, porque se intentaba asignar el valor inicial a un
+        # campo inexistente.
+        if "codigo_directorio" not in self.fields:
+            self.fields["codigo_directorio"] = campo_codigo_directorio()
         codigo = codigo_identidad_directorio(
             self.instance.corporate_identifier if self.instance and self.instance.pk else ""
         )

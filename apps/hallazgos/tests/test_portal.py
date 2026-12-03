@@ -972,8 +972,9 @@ class Recorridos(TestCase):
         for url in ['/',reverse('hallazgo_buscar'),reverse('validaciones_admin'),reverse('usuarios'),reverse('catalogos'),reverse('configuracion_impacto'),reverse('configuracion_urgencia'),reverse('auditoria'),reverse('reportes'),reverse('usuario_crear'),reverse('catalogo_crear',args=['procesos'])]:
             self.assertEqual(self.client.get(url).status_code,200,url)
         self.assertContains(self.client.get('/'), 'Dashboard principal')
+        self.assertContains(self.client.get('/'), 'Registrar hallazgo')
         self.assertContains(self.client.get(reverse('validaciones_admin')), 'vistos buenos administrativos')
-        self.assertEqual(self.client.get(reverse('hallazgo_crear')).status_code,403)
+        self.assertEqual(self.client.get(reverse('hallazgo_crear')).status_code,200)
         seguro=Client(enforce_csrf_checks=True);seguro.force_login(self.usuario)
         self.assertEqual(seguro.post(reverse('hallazgo_crear'),{}).status_code,403)
         self.assertEqual(self.client.get(reverse('logout')).status_code,405)
@@ -1954,8 +1955,11 @@ class Recorridos(TestCase):
         nuevo_proceso = Proceso.objects.get(nombre='Nuevo proceso')
         self.assertTrue(nuevo_proceso.validadores.filter(pk=self.calidad.pk).exists())
 
+        self.calidad.corporate_identifier = 'ldap:CLARO:C10001'
+        self.calidad.save(update_fields=['corporate_identifier'])
         edicion = self.client.get(reverse('usuario_editar', args=[self.calidad.pk]))
         self.assertContains(edicion, 'Procesos que valida')
+        self.assertContains(edicion, 'C10001')
         sin_alcance = self.client.post(reverse('usuario_editar', args=[self.calidad.pk]), {
             'roles': ['VALIDADOR'], 'is_active': 'on',
         })

@@ -11,6 +11,9 @@
         <p class="admin-greeting"><span>{% include 'includes/admin_icon.html' with icon='sun' %}</span>¡Hola, {{ user.first_name|default:'Administrador' }}!</p>
         <h1 id="admin-welcome-title">Bienvenido al Portal Claro</h1>
         <p>Aquí puedes gestionar y hacer seguimiento a las no conformidades del sistema.</p>
+        <div class="admin-welcome-actions">
+          <a class="btn primary" href="{% url 'hallazgo_crear' %}">＋ Registrar hallazgo</a>
+        </div>
       </div>
       <div class="admin-dashboard-updated">
         <span>{% include 'includes/admin_icon.html' with icon='clock' %}</span>

@@ -84,7 +84,12 @@ class Usuario(AbstractUser):
         permisos = {
             "USUARIO": {"registrar_hallazgo"},
             "VALIDADOR": {"validar_hallazgo", "gestionar_tratamiento", "evaluar_eficacia"},
-            "ADMINISTRADOR": {"administrar_plataforma", "ver_todos_hallazgos", "cerrar_hallazgo"},
+            "ADMINISTRADOR": {
+                "administrar_plataforma",
+                "ver_todos_hallazgos",
+                "cerrar_hallazgo",
+                "registrar_hallazgo",
+            },
         }
         return any(codename in permisos.get(role, set()) for role in (self.roles or []))
 
