@@ -539,7 +539,7 @@ class SeguimientoForm(EstiloForm, forms.Form):
     )
     archivo = forms.FileField(
         label="Adjuntar evidencia", required=False,
-        help_text="PDF, PNG, JPEG o EML; máximo 100 MB.",
+        help_text="PDF, PPTX, PNG, JPEG o EML; máximo 100 MB.",
     )
 
     def __init__(self, *args, accion=None, **kwargs):
@@ -559,7 +559,7 @@ class SeguimientoForm(EstiloForm, forms.Form):
             "class": "input",
         })
         self.fields["comentario"].widget.attrs.update({"data-follow-comment": ""})
-        self.fields["archivo"].widget.attrs.update({"accept": ".pdf,.png,.jpg,.jpeg,.eml", "data-follow-file": ""})
+        self.fields["archivo"].widget.attrs.update({"accept": ".pdf,.pptx,.png,.jpg,.jpeg,.eml", "data-follow-file": ""})
         self.estilizar()
 
     def clean(self):
@@ -610,7 +610,7 @@ class ReprogramacionForm(EstiloForm, forms.Form):
     )
     archivo = forms.FileField(
         label="Evidencia", required=False,
-        help_text="PDF, DOC, DOCX, XLS, XLSX, JPG o PNG; máximo 100 MB.",
+        help_text="PDF, DOC, DOCX, XLS, XLSX, PPTX, JPG, PNG o EML; máximo 100 MB.",
     )
     aprobador = AprobadorReprogramacionField(
         label="Responsable de jefatura que aprobará",
@@ -626,7 +626,7 @@ class ReprogramacionForm(EstiloForm, forms.Form):
         self.fields["aprobador"].queryset = aprobadores.order_by("first_name", "last_name", "username")
         self.fields["nueva_fecha"].widget.attrs["min"] = timezone.localdate().isoformat()
         self.fields["archivo"].widget.attrs.update({
-            "accept": ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.eml", "data-reprogram-file": "",
+            "accept": ".pdf,.doc,.docx,.xls,.xlsx,.pptx,.png,.jpg,.jpeg,.eml", "data-reprogram-file": "",
         })
         self.fields["motivo"].widget.attrs["data-reprogram-reason"] = ""
         self.estilizar()
@@ -678,7 +678,7 @@ class SolicitudEvaluacionEficaciaForm(EstiloForm, forms.Form):
     )
     archivo = forms.FileField(
         label="Adjuntar evidencia",
-        help_text="PDF, JPG, PNG, DOCX, XLSX o EML; máximo 100 MB por archivo.",
+        help_text="PDF, JPG, PNG, DOCX, XLSX, PPTX o EML; máximo 100 MB por archivo.",
     )
     comentario = forms.CharField(
         label="Comentario",
@@ -692,6 +692,7 @@ class SolicitudEvaluacionEficaciaForm(EstiloForm, forms.Form):
     def __init__(self, *args, fecha_minima=None, **kwargs):
         self.fecha_minima = fecha_minima
         super().__init__(*args, **kwargs)
+        self.fields["archivo"].widget.attrs["accept"] = ".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.eml"
         self.estilizar()
 
     def clean_fecha_evaluacion(self):
@@ -733,7 +734,7 @@ class ComunicacionForm(EstiloForm, forms.ModelForm):
 
 
 class EvidenciaForm(EstiloForm, forms.Form):
-    archivo = forms.FileField(help_text="PDF, PNG, JPEG o EML; máximo 100 MB.")
+    archivo = forms.FileField(help_text="PDF, DOC, DOCX, XLS, XLSX, PPTX, PNG, JPEG o EML; máximo 100 MB.")
     descripcion = forms.CharField(label="Descripción", required=False, widget=forms.Textarea)
 
     def __init__(self, *args, hallazgo=None, **kwargs):
@@ -748,6 +749,7 @@ class EvidenciaForm(EstiloForm, forms.Form):
                     self.contextos[clave] = (nombre, obj)
                     opciones.append((clave, f"{nombre.capitalize()} · {getattr(obj, 'codigo', obj.pk)}"))
         self.fields["contexto"] = forms.ChoiceField(label="Relacionar evidencia con", choices=opciones, required=False)
+        self.fields["archivo"].widget.attrs["accept"] = ".pdf,.doc,.docx,.xls,.xlsx,.pptx,.png,.jpg,.jpeg,.eml"
         self.estilizar()
 
     def clean(self):
@@ -767,7 +769,7 @@ class EvidenciaForm(EstiloForm, forms.Form):
 class EvidenciaPlanForm(EstiloForm, forms.Form):
     archivo = forms.FileField(
         label="Archivo",
-        help_text="PDF, DOC, DOCX, XLS, XLSX, PNG, JPEG o EML; máximo 100 MB.",
+        help_text="PDF, DOC, DOCX, XLS, XLSX, PPTX, PNG, JPEG o EML; máximo 100 MB.",
     )
     descripcion = forms.CharField(
         label="Descripción de la evidencia",
@@ -780,6 +782,7 @@ class EvidenciaPlanForm(EstiloForm, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["archivo"].widget.attrs["accept"] = ".pdf,.doc,.docx,.xls,.xlsx,.pptx,.png,.jpg,.jpeg,.eml"
         self.estilizar()
 
     def clean_archivo(self):

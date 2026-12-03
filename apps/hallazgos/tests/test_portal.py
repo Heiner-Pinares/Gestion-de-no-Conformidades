@@ -705,7 +705,7 @@ class Recorridos(TestCase):
         self.assertContains(detalle, 'Solicitar reprogramación')
         self.assertContains(detalle, 'debe ser aprobada por el responsable de cada jefatura')
         self.assertContains(detalle, 'Responsable de jefatura que aprobará')
-        self.assertContains(detalle, 'PDF, DOC, DOCX, XLS, XLSX, JPG, PNG')
+        self.assertContains(detalle, 'PDF, DOC, DOCX, XLS, XLSX, PPTX, JPG, PNG')
 
         pdf = SimpleUploadedFile('sustento.pdf', b'%PDF-1.4\nsustento\n%%EOF', content_type='application/pdf')
         with TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
@@ -1107,7 +1107,7 @@ class Recorridos(TestCase):
         self.client.force_login(self.usuario)
         formulario = self.client.get(reverse('accion_seguimiento', args=[accion.pk]))
         self.assertContains(formulario, '.eml')
-        self.assertContains(formulario, 'PDF, PNG, JPG o EML')
+        self.assertContains(formulario, 'PDF, PPTX, PNG, JPG o EML')
         descarga = self.client.get(f"{reverse('evidencia_descargar', args=[evidencia.pk])}?ver=1")
         self.assertEqual(descarga.status_code, 200)
         self.assertEqual(descarga['Content-Type'], 'message/rfc822')
@@ -1120,6 +1120,38 @@ class Recorridos(TestCase):
                 accion=accion,
                 archivo=SimpleUploadedFile('archivo_falso.eml', b'<script>alert(1)</script>'),
             )
+
+    def test_evidencias_aceptan_presentacion_pptx_valida(self):
+        h = self.crear()
+        contenido = BytesIO()
+        with ZipFile(contenido, 'w') as presentacion:
+            presentacion.writestr('[Content_Types].xml', '<Types/>')
+            presentacion.writestr('ppt/presentation.xml', '<p:presentation/>')
+        archivo = SimpleUploadedFile(
+            'presentacion_evidencia.pptx',
+            contenido.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        )
+
+        evidencia = EvidenciaService.subir(
+            usuario=self.usuario,
+            hallazgo=h,
+            archivo=archivo,
+            descripcion='Presentación de sustento.',
+        )
+
+        self.assertEqual(
+            evidencia.mime_type,
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        )
+        self.assertEqual(evidencia.nombre_original, 'presentacion_evidencia.pptx')
+        self.client.force_login(self.usuario)
+        formulario = self.client.get(reverse('hallazgo_evidencia', args=[h.pk]))
+        self.assertContains(formulario, '.pptx')
+        self.assertContains(formulario, 'PPTX')
+
+        with self.assertRaisesMessage(ValidationError, 'documento de Office'):
+            validar_archivo(SimpleUploadedFile('presentacion_falsa.pptx', b'contenido falso'))
 
     def test_login_csrf_y_urls_por_rol(self):
         self.assertTrue(self.client.login(username='reportante',password='ClaveSoloParaTests-2026!'))

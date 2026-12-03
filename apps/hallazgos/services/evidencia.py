@@ -38,8 +38,8 @@ def validar_archivo(archivo):
         f"La evidencia debe pesar entre 1 byte y {MAX_ARCHIVO_MB} MB.",
     )
     extension = Path(archivo.name).suffix.lower()
-    exigir(extension in {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg", ".eml"},
-           "Se admiten evidencias PDF, DOC, DOCX, XLS, XLSX, PNG, JPEG y EML.")
+    exigir(extension in {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".pptx", ".png", ".jpg", ".jpeg", ".eml"},
+           "Se admiten evidencias PDF, DOC, DOCX, XLS, XLSX, PPTX, PNG, JPEG y EML.")
     if extension == ".pdf":
         cabecera, cola = _leer_extremos(archivo, inicio=5, final=2048)
         exigir(cabecera == b"%PDF-" and b"%%EOF" in cola, "El contenido no corresponde a un PDF válido.")
@@ -48,7 +48,7 @@ def validar_archivo(archivo):
         cabecera, _ = _leer_extremos(archivo, inicio=8)
         exigir(cabecera == bytes.fromhex("D0CF11E0A1B11AE1"), "El contenido no corresponde a un documento de Office válido.")
         return "application/msword" if extension == ".doc" else "application/vnd.ms-excel"
-    if extension in {".docx", ".xlsx"}:
+    if extension in {".docx", ".xlsx", ".pptx"}:
         try:
             archivo.seek(0)
             with zipfile.ZipFile(archivo) as paquete:
@@ -58,10 +58,19 @@ def validar_archivo(archivo):
             raise ValidationError("El documento de Office está dañado o no es válido.") from exc
         finally:
             archivo.seek(0)
-        requerido = "word/document.xml" if extension == ".docx" else "xl/workbook.xml"
+        archivos_requeridos = {
+            ".docx": "word/document.xml",
+            ".xlsx": "xl/workbook.xml",
+            ".pptx": "ppt/presentation.xml",
+        }
+        tipos_mime = {
+            ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        }
+        requerido = archivos_requeridos[extension]
         exigir("[Content_Types].xml" in nombres and requerido in nombres, "El contenido no coincide con la extensión del documento.")
-        return ("application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                if extension == ".docx" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        return tipos_mime[extension]
     if extension == ".eml":
         try:
             archivo.seek(0)
