@@ -37,8 +37,8 @@ NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 REL_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 PKG_REL_NS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 MAX_XLSX = 8 * 1024 * 1024
-MAX_ZIP = 80 * 1024 * 1024
-MAX_TOTAL_EVIDENCIAS = 60 * 1024 * 1024
+MAX_ZIP = 100 * 1024 * 1024
+MAX_TOTAL_EVIDENCIAS = 100 * 1024 * 1024
 
 
 REQUERIDAS = {
@@ -212,7 +212,7 @@ def leer_paquete(archivo):
     nombre = Path(archivo.name).name
     contenido = archivo.read(MAX_ZIP + 1)
     if len(contenido) > MAX_ZIP:
-        raise ErrorCargaMasiva(["El archivo de carga supera 80 MB."])
+        raise ErrorCargaMasiva(["El archivo de carga supera 100 MB."])
     if nombre.lower().endswith(".xlsx"):
         return PaqueteCarga(_leer_xlsx(contenido), {})
     if not nombre.lower().endswith(".zip"):
@@ -242,9 +242,9 @@ def leer_paquete(archivo):
             info = paquete.getinfo(interno)
             total += info.file_size
             if info.file_size > MAX_ARCHIVO:
-                raise ErrorCargaMasiva([f"La evidencia {interno} supera 10 MB."])
+                raise ErrorCargaMasiva([f"La evidencia {interno} supera 100 MB."])
             if total > MAX_TOTAL_EVIDENCIAS:
-                raise ErrorCargaMasiva(["Las evidencias del ZIP superan 60 MB en total."])
+                raise ErrorCargaMasiva(["Las evidencias del ZIP superan 100 MB en total."])
             archivos[interno.replace("\\", "/")] = paquete.read(interno)
         return PaqueteCarga(_leer_xlsx(paquete.read(libros[0])), archivos)
 

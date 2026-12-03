@@ -23,6 +23,7 @@ from apps.hallazgos.importacion_masiva import _leer_xlsx
 from apps.hallazgos.models import Accion, CicloTratamiento, CorrelativoSAC, Hallazgo, HistorialHallazgo, Notificacion
 from apps.hallazgos.selectors import acciones_disponibles, hallazgos_visibles, timeline_hallazgo
 from apps.hallazgos.services import AccionService, CausaService, ComunicacionService, EficaciaService, EvidenciaService, HallazgoService, PBIService, WorkflowService
+from apps.hallazgos.services.evidencia import MAX_ARCHIVO, validar_archivo
 from apps.hallazgos.services.hallazgo import CodigoSACService, ImpactoService, PrioridadService
 
 
@@ -913,6 +914,21 @@ class Recorridos(TestCase):
             self.client.force_login(self.ajeno);self.assertEqual(self.client.get(reverse('evidencia_descargar',args=[e.pk])).status_code,404)
             for nombre,contenido in [('fake.png',b'<script>alert(1)</script>'),('mal.exe',b'exe')]:
                 with self.assertRaises(ValidationError): EvidenciaService.subir(usuario=self.usuario,hallazgo=h,archivo=SimpleUploadedFile(nombre,contenido))
+
+    def test_evidencia_admite_mas_de_10_mb_y_limita_en_100_mb(self):
+        contenido = b'%PDF-1.7\n' + (b'x' * (11 * 1024 * 1024)) + b'\n%%EOF'
+        archivo = SimpleUploadedFile(
+            'documento_grande.pdf', contenido, content_type='application/pdf',
+        )
+        self.assertEqual(validar_archivo(archivo), 'application/pdf')
+
+        exceso = SimpleUploadedFile(
+            'documento_excesivo.pdf', b'%PDF-1.7\n%%EOF',
+            content_type='application/pdf',
+        )
+        exceso.size = MAX_ARCHIVO + 1
+        with self.assertRaisesMessage(ValidationError, '100 MB'):
+            validar_archivo(exceso)
 
     def test_compromiso_acepta_correo_eml_como_evidencia(self):
         h = self.crear()

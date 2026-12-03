@@ -1,5 +1,5 @@
 import hashlib
-import io
+import os
 import warnings
 import zipfile
 from email import policy
@@ -7,6 +7,7 @@ from email.parser import BytesParser
 from pathlib import Path
 from uuid import uuid4
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from PIL import Image, UnidentifiedImageError
@@ -15,40 +16,60 @@ from apps.accounts.permissions import puede_gestionar, puede_validar
 from apps.hallazgos.models import ArchivoEvidencia, Evidencia
 from .common import bloquear, ciclo_vigente, exigir, registrar
 
-MAX_ARCHIVO = 10 * 1024 * 1024
+MAX_ARCHIVO = settings.MAX_EVIDENCE_SIZE
+MAX_ARCHIVO_MB = MAX_ARCHIVO // (1024 * 1024)
+
+
+def _leer_extremos(archivo, inicio=0, final=0):
+    """Lee únicamente las zonas necesarias sin cargar todo el archivo."""
+    archivo.seek(0)
+    cabecera = archivo.read(inicio) if inicio else b""
+    cola = b""
+    if final:
+        archivo.seek(max(0, archivo.size - final), os.SEEK_SET)
+        cola = archivo.read(final)
+    archivo.seek(0)
+    return cabecera, cola
 
 
 def validar_archivo(archivo):
-    exigir(archivo is not None and 0 < archivo.size <= MAX_ARCHIVO, "La evidencia debe pesar entre 1 byte y 10 MB.")
+    exigir(
+        archivo is not None and 0 < archivo.size <= MAX_ARCHIVO,
+        f"La evidencia debe pesar entre 1 byte y {MAX_ARCHIVO_MB} MB.",
+    )
     extension = Path(archivo.name).suffix.lower()
     exigir(extension in {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg", ".eml"},
            "Se admiten evidencias PDF, DOC, DOCX, XLS, XLSX, PNG, JPEG y EML.")
-    archivo.seek(0)
-    contenido = archivo.read(MAX_ARCHIVO + 1)
-    archivo.seek(0)
-    exigir(len(contenido) <= MAX_ARCHIVO, "El archivo supera 10 MB.")
     if extension == ".pdf":
-        exigir(contenido.startswith(b"%PDF-") and b"%%EOF" in contenido[-2048:], "El contenido no corresponde a un PDF válido.")
+        cabecera, cola = _leer_extremos(archivo, inicio=5, final=2048)
+        exigir(cabecera == b"%PDF-" and b"%%EOF" in cola, "El contenido no corresponde a un PDF válido.")
         return "application/pdf"
     if extension in {".doc", ".xls"}:
-        exigir(contenido.startswith(bytes.fromhex("D0CF11E0A1B11AE1")), "El contenido no corresponde a un documento de Office válido.")
+        cabecera, _ = _leer_extremos(archivo, inicio=8)
+        exigir(cabecera == bytes.fromhex("D0CF11E0A1B11AE1"), "El contenido no corresponde a un documento de Office válido.")
         return "application/msword" if extension == ".doc" else "application/vnd.ms-excel"
     if extension in {".docx", ".xlsx"}:
         try:
-            with zipfile.ZipFile(io.BytesIO(contenido)) as paquete:
+            archivo.seek(0)
+            with zipfile.ZipFile(archivo) as paquete:
                 nombres = set(paquete.namelist())
                 exigir(paquete.testzip() is None, "El documento de Office está dañado o no es válido.")
         except (zipfile.BadZipFile, OSError) as exc:
             raise ValidationError("El documento de Office está dañado o no es válido.") from exc
+        finally:
+            archivo.seek(0)
         requerido = "word/document.xml" if extension == ".docx" else "xl/workbook.xml"
         exigir("[Content_Types].xml" in nombres and requerido in nombres, "El contenido no coincide con la extensión del documento.")
         return ("application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 if extension == ".docx" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     if extension == ".eml":
         try:
-            mensaje = BytesParser(policy=policy.default).parsebytes(contenido)
+            archivo.seek(0)
+            mensaje = BytesParser(policy=policy.default).parse(archivo, headersonly=True)
         except (TypeError, ValueError, IndexError) as exc:
             raise ValidationError("El contenido no corresponde a un correo EML válido.") from exc
+        finally:
+            archivo.seek(0)
         cabeceras = ("from", "to", "subject", "date", "message-id")
         exigir(
             any(mensaje.get(cabecera) for cabecera in cabeceras) and not mensaje.defects,
@@ -56,16 +77,20 @@ def validar_archivo(archivo):
         )
         return "message/rfc822"
     try:
+        archivo.seek(0)
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(contenido)) as imagen:
+            with Image.open(archivo) as imagen:
                 formato = imagen.format
                 imagen.verify()
+        archivo.seek(0)
         exigir(formato in {"PNG", "JPEG"}, "El formato de imagen no está permitido.")
         exigir((formato == "PNG" and extension == ".png") or (formato == "JPEG" and extension in {".jpg", ".jpeg"}), "La extensión no coincide con el contenido de imagen.")
         return "image/png" if formato == "PNG" else "image/jpeg"
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise ValidationError("El contenido de imagen está dañado o no es seguro.") from exc
+    finally:
+        archivo.seek(0)
 
 
 class EvidenciaService:

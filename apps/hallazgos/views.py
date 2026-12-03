@@ -1126,7 +1126,7 @@ def hallazgo_comunicacion(request, pk):
 def hallazgo_evidencia(request, pk):
     h = obtener_hallazgo(request.user, pk)
     form = EvidenciaForm(request.POST or None, request.FILES or None, hallazgo=h)
-    return completar_formulario(request, form, "Adjuntar evidencia", lambda d: EvidenciaService.subir(usuario=request.user, hallazgo=h, **d), h, multipart=True, aviso="PDF, PNG o JPEG de hasta 10 MB. La descarga requiere acceso al caso.")
+    return completar_formulario(request, form, "Adjuntar evidencia", lambda d: EvidenciaService.subir(usuario=request.user, hallazgo=h, **d), h, multipart=True, aviso="PDF, PNG o JPEG de hasta 100 MB. La descarga requiere acceso al caso.")
 
 
 @login_required

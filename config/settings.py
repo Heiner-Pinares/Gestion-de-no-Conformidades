@@ -201,8 +201,13 @@ WHITENOISE_MANIFEST_STRICT = False
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 MEDIA_URL = "/evidencias-privadas/"  # Nunca publicada como directorio estático.
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
-DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
-MAX_EVIDENCE_SIZE = 10 * 1024 * 1024
+# Los archivos grandes se derivan a un temporal después de 2 MB para no
+# mantenerlos íntegramente en RAM durante el parseo multipart. El límite de la
+# solicitud deja margen para los campos del formulario además del archivo.
+MAX_EVIDENCE_SIZE = env.int("MAX_EVIDENCE_SIZE", default=100 * 1024 * 1024)
+DATA_UPLOAD_MAX_MEMORY_SIZE = env.int(
+    "DATA_UPLOAD_MAX_MEMORY_SIZE", default=110 * 1024 * 1024
+)
 # El respaldo se procesa por streaming/archivo temporal; este límite protege
 # contra cargas accidentales sin impedir expedientes con muchas evidencias.
 MAX_BACKUP_UPLOAD_SIZE = env.int("MAX_BACKUP_UPLOAD_SIZE", default=20 * 1024**3)

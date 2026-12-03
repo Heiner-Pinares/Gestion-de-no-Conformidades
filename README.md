@@ -119,7 +119,7 @@ Se conservan los trece estados aprobados. Las transiciones se controlan en `apps
 - Impacto = máximo de Clientes/Tiempo/Soles. Prioridad consultada en matriz configurable; una combinación ausente detiene el cálculo con mensaje y log.
 - Prioridad operativa y NC crítica son conceptos separados. La matriz inicial es DEMO; no están definidos los umbrales oficiales de clientes, tiempo o soles.
 - Custom User desde la primera migración. Contraseñas con hash Django; CSRF, escape de templates, sesiones HTTPOnly y cierre por POST.
-- Evidencias PDF, Office, PNG y JPEG hasta 10 MB. Extensión y contenido comprobados, binario y SHA-256 guardados en `archivo_evidencia`, y descargas autorizadas y forzadas como adjunto. Los archivos nuevos no dependen de `MEDIA_ROOT`. El reconocimiento de PDF por estructura básica no sustituye un antivirus empresarial.
+- Evidencias PDF, Office, PNG, JPEG y EML hasta 100 MB. Extensión y contenido comprobados, binario y SHA-256 guardados en `archivo_evidencia`, y descargas autorizadas y forzadas como adjunto. Los archivos nuevos no dependen de `MEDIA_ROOT`. El reconocimiento por estructura básica no sustituye un antivirus empresarial.
 - Los catálogos se desactivan y las relaciones históricas usan PROTECT. No hay borrado de hallazgos, acciones, evaluaciones ni historial desde la interfaz.
 - La auditoría funcional se diferencia de los logs técnicos. Los cambios administrativos conservan valores anteriores/nuevos. CSV protege celdas susceptibles de interpretarse como fórmulas.
 

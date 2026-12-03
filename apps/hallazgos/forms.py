@@ -514,7 +514,7 @@ class SeguimientoForm(EstiloForm, forms.Form):
     )
     archivo = forms.FileField(
         label="Adjuntar evidencia", required=False,
-        help_text="PDF, PNG, JPEG o EML; máximo 10 MB.",
+        help_text="PDF, PNG, JPEG o EML; máximo 100 MB.",
     )
 
     def __init__(self, *args, accion=None, **kwargs):
@@ -585,7 +585,7 @@ class ReprogramacionForm(EstiloForm, forms.Form):
     )
     archivo = forms.FileField(
         label="Evidencia", required=False,
-        help_text="PDF, DOC, DOCX, XLS, XLSX, JPG o PNG; máximo 10 MB.",
+        help_text="PDF, DOC, DOCX, XLS, XLSX, JPG o PNG; máximo 100 MB.",
     )
     aprobador = AprobadorReprogramacionField(
         label="Responsable de jefatura que aprobará",
@@ -653,7 +653,7 @@ class SolicitudEvaluacionEficaciaForm(EstiloForm, forms.Form):
     )
     archivo = forms.FileField(
         label="Adjuntar evidencia",
-        help_text="PDF, JPG, PNG, DOCX, XLSX o EML; máximo 10 MB por archivo.",
+        help_text="PDF, JPG, PNG, DOCX, XLSX o EML; máximo 100 MB por archivo.",
     )
     comentario = forms.CharField(
         label="Comentario",
@@ -708,7 +708,7 @@ class ComunicacionForm(EstiloForm, forms.ModelForm):
 
 
 class EvidenciaForm(EstiloForm, forms.Form):
-    archivo = forms.FileField(help_text="PDF, PNG, JPEG o EML; máximo 10 MB.")
+    archivo = forms.FileField(help_text="PDF, PNG, JPEG o EML; máximo 100 MB.")
     descripcion = forms.CharField(label="Descripción", required=False, widget=forms.Textarea)
 
     def __init__(self, *args, hallazgo=None, **kwargs):
@@ -742,7 +742,7 @@ class EvidenciaForm(EstiloForm, forms.Form):
 class EvidenciaPlanForm(EstiloForm, forms.Form):
     archivo = forms.FileField(
         label="Archivo",
-        help_text="PDF, DOC, DOCX, XLS, XLSX, PNG, JPEG o EML; máximo 10 MB.",
+        help_text="PDF, DOC, DOCX, XLS, XLSX, PNG, JPEG o EML; máximo 100 MB.",
     )
     descripcion = forms.CharField(
         label="Descripción de la evidencia",
@@ -807,7 +807,7 @@ class BuscarHallazgoForm(EstiloForm, forms.Form):
 class CargaMasivaHallazgosForm(forms.Form):
     archivo = forms.FileField(
         label="Plantilla completada",
-        help_text="Suba la plantilla de una sola hoja, o un ZIP con el XLSX y sus evidencias. Máximo 80 MB.",
+        help_text="Suba la plantilla de una sola hoja, o un ZIP con el XLSX y sus evidencias. Máximo 100 MB.",
         widget=forms.ClearableFileInput(attrs={"accept": ".xlsx,.zip"}),
     )
 
@@ -815,6 +815,6 @@ class CargaMasivaHallazgosForm(forms.Form):
         archivo = self.cleaned_data["archivo"]
         if not archivo.name.lower().endswith((".xlsx", ".zip")):
             raise forms.ValidationError("Seleccione un archivo XLSX o ZIP.")
-        if archivo.size > 80 * 1024 * 1024:
-            raise forms.ValidationError("El archivo supera 80 MB.")
+        if archivo.size > 100 * 1024 * 1024:
+            raise forms.ValidationError("El archivo supera 100 MB.")
         return archivo
