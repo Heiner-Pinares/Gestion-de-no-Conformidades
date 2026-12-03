@@ -13,9 +13,15 @@ class CausaService:
     def guardar(*, usuario, hallazgo, datos, finalizar=False):
         hallazgo = bloquear(hallazgo)
         gestionar(usuario, hallazgo)
-        editable(hallazgo, {"EN_ANALISIS", "PBI_EN_GESTION"})
-        campos_permitidos(datos, ["respuestas", "otros_activos", "control", "causa_categoria", "causa_raiz"])
         ciclo = ciclo_vigente(hallazgo)
+        estados_editables = {"EN_ANALISIS", "PBI_EN_GESTION"}
+        if ciclo.analisis_fin is None:
+            # Recupera planes históricos/inconsistentes que avanzaron al paso 3
+            # sin finalizar el análisis. No reabre análisis ya cerrados ni altera
+            # los compromisos existentes.
+            estados_editables.update({"ACCION_INMEDIATA", "PLAN_ACCION", "EN_IMPLEMENTACION"})
+        editable(hallazgo, estados_editables)
+        campos_permitidos(datos, ["respuestas", "otros_activos", "control", "causa_categoria", "causa_raiz"])
         analisis = ciclo
         if analisis.analisis_inicio is None:
             analisis.analisis_inicio = timezone.now()

@@ -652,6 +652,13 @@ def hallazgo_detalle(request, pk):
         "solicitud_evaluacion_form": SolicitudEvaluacionEficaciaForm(
             fecha_minima=fecha_inicio_plan,
         ),
+        "analisis_pendiente": bool(
+            gestionar
+            and h.es_critica == "SI"
+            and ciclo
+            and ciclo.analisis_fin is None
+            and h.estado in {"ACCION_INMEDIATA", "PBI_EN_GESTION", "PLAN_ACCION", "EN_IMPLEMENTACION"}
+        ),
         "abrir_evaluacion": puede_solicitar_evaluacion and request.GET.get("abrir_evaluacion") == "1",
         "evaluacion_enviada": request.GET.get("evaluacion_enviada") == "1",
     }
@@ -726,9 +733,14 @@ def hallazgo_transicion(request, pk, accion):
 def hallazgo_causa(request, pk):
     h = obtener_hallazgo(request.user, pk)
     exigir_gestion(request.user, h)
-    if h.estado != "EN_ANALISIS":
-        raise PermissionDenied
     ciclo = h.ciclo_actual
+    completando_analisis_pendiente = bool(
+        ciclo
+        and ciclo.analisis_fin is None
+        and h.estado in {"ACCION_INMEDIATA", "PBI_EN_GESTION", "PLAN_ACCION", "EN_IMPLEMENTACION"}
+    )
+    if h.estado != "EN_ANALISIS" and not completando_analisis_pendiente:
+        raise PermissionDenied
     analisis = ciclo
     form = AnalisisCausaForm(request.POST or None, instance=analisis)
     if request.method == "POST" and form.is_valid():
@@ -736,12 +748,18 @@ def hallazgo_causa(request, pk):
         try:
             with transaction.atomic():
                 CausaService.guardar(usuario=request.user, hallazgo=h, datos=form.datos_servicio(), finalizar=finalizar)
-                if finalizar:
+                if finalizar and h.estado == "EN_ANALISIS":
                     h = WorkflowService.completar_analisis(usuario=request.user, hallazgo=h)
         except ValidationError as error:
             errores(form, error)
         else:
             if finalizar:
+                if completando_analisis_pendiente:
+                    messages.success(
+                        request,
+                        "Análisis de causa completado. Ya puedes registrar la evaluación de eficacia.",
+                    )
+                    return redirect(f"{reverse('hallazgo_detalle', args=[pk])}?abrir_evaluacion=1")
                 messages.success(request, "Checklist completado. El paso 3 está habilitado.")
                 if h.estado == "PBI_EN_GESTION":
                     return redirect("hallazgo_pbi", pk=pk)

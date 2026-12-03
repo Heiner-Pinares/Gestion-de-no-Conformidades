@@ -229,6 +229,49 @@ class Recorridos(TestCase):
         h.refresh_from_db()
         self.assertEqual(h.estado, 'ACCION_INMEDIATA')
 
+    def test_evaluacion_permite_completar_analisis_pendiente_sin_perder_compromisos(self):
+        h = self.crear(es_critica='SI')
+        WorkflowService.continuar_identificacion(usuario=self.usuario, hallazgo=h)
+        Hallazgo.objects.filter(pk=h.pk).update(estado='EN_IMPLEMENTACION')
+        h.refresh_from_db()
+        inmediata = self.accion(h)
+        correctiva = self.accion(h, 'CORRECTIVA')
+        self.completar(inmediata)
+        self.completar(correctiva)
+        self.client.force_login(self.usuario)
+
+        detalle = self.client.get(
+            f"{reverse('hallazgo_detalle', args=[h.pk])}?abrir_evaluacion=1"
+        )
+        self.assertContains(detalle, 'Falta completar el análisis de causa raíz.')
+        self.assertContains(detalle, 'Regresar a causa raíz')
+        self.assertContains(detalle, reverse('hallazgo_causa', args=[h.pk]))
+        self.assertNotContains(detalle, '>Registrar evaluación</button>')
+
+        causa = self.client.get(reverse('hallazgo_causa', args=[h.pk]))
+        self.assertEqual(causa.status_code, 200)
+        datos = {
+            'causa_categoria': 'METODO',
+            'causa_raiz': 'El procedimiento no incluía el control preventivo requerido.',
+            'finalizar': '1',
+        }
+        for pregunta in PreguntaCausa.objects.all():
+            if pregunta.texto.strip().rstrip(':').casefold() != 'otro':
+                datos['r_' + pregunta.codigo.replace('.', '_')] = 'NO'
+        completado = self.client.post(reverse('hallazgo_causa', args=[h.pk]), datos)
+
+        self.assertEqual(
+            completado.url,
+            f"{reverse('hallazgo_detalle', args=[h.pk])}?abrir_evaluacion=1",
+        )
+        h.refresh_from_db()
+        self.assertEqual(h.estado, 'EN_IMPLEMENTACION')
+        self.assertIsNotNone(h.ciclo_actual.analisis_fin)
+        self.assertEqual(h.ciclo_actual.acciones.count(), 2)
+        self.assertFalse(
+            self.client.get(completado.url).context['analisis_pendiente']
+        )
+
     def test_evidencia_complementaria_se_agrega_con_compromisos_terminados(self):
         h = self.crear()
         actividad = self.inmediata(h)
