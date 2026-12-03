@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.contrib.auth import authenticate
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -547,6 +547,105 @@ class ProbarDirectorioCommandTests(TestCase):
         self.assertIn("No se modificó la base de datos", salida.getvalue())
         self.assertFalse(Usuario.objects.exists())
         validador.return_value.validar.assert_called_once_with("C27826", "Clave-AD")
+
+
+class FusionarUsuariosDuplicadosTests(TestCase):
+    def setUp(self):
+        from apps.catalogos.models import Proceso
+
+        self.admin = Usuario.objects.create_superuser(
+            username="admin.fusion",
+            email="admin.fusion@claro.com.pe",
+            password="Clave-admin-2026!",
+        )
+        self.principal = Usuario.objects.create_user(
+            username="usuario.historico",
+            email="persona@claro.com.pe",
+            password="Clave-local-2026!",
+            roles=["USUARIO"],
+            cargo="Analista",
+        )
+        self.duplicado = Usuario.objects.create_user(
+            username="usuario.validador",
+            email="PERSONA@CLARO.COM.PE",
+            password="Otra-clave-2026!",
+            roles=["VALIDADOR"],
+            gerencia="Control y Mejoras",
+        )
+        self.proceso = Proceso.objects.create(
+            nombre="Proceso de prueba de fusión",
+            validadores_ids=[self.duplicado.pk],
+        )
+
+    def test_dry_run_no_modifica_y_fusion_conserva_principal(self):
+        from apps.catalogos.models import AuditoriaAdministracion, ProcesoValidador
+
+        salida = StringIO()
+        call_command(
+            "fusionar_usuarios_duplicados",
+            principal_id=self.principal.pk,
+            duplicado_id=self.duplicado.pk,
+            dry_run=True,
+            stdout=salida,
+        )
+        self.assertIn("No se modificó la base de datos", salida.getvalue())
+        self.assertTrue(Usuario.objects.get(pk=self.duplicado.pk).is_active)
+
+        call_command(
+            "fusionar_usuarios_duplicados",
+            principal_id=self.principal.pk,
+            duplicado_id=self.duplicado.pk,
+            ejecutado_por=self.admin.username,
+            stdout=StringIO(),
+        )
+
+        self.principal.refresh_from_db()
+        self.duplicado.refresh_from_db()
+        self.proceso.refresh_from_db()
+        self.assertEqual(self.principal.roles, ["USUARIO", "VALIDADOR"])
+        self.assertEqual(self.principal.cargo, "Analista")
+        self.assertEqual(self.principal.gerencia, "Control y Mejoras")
+        self.assertEqual(self.proceso.validadores_ids, [self.principal.pk])
+        self.assertTrue(
+            ProcesoValidador.objects.filter(
+                proceso=self.proceso,
+                usuario=self.principal,
+            ).exists()
+        )
+        self.assertFalse(self.duplicado.is_active)
+        self.assertEqual(self.duplicado.email, "")
+        self.assertEqual(self.duplicado.roles, [])
+        self.assertFalse(self.duplicado.has_usable_password())
+        self.assertTrue(
+            AuditoriaAdministracion.objects.filter(
+                objeto=str(self.principal.pk),
+                accion="fusionar_usuario_duplicado",
+            ).exists()
+        )
+
+    def test_rechaza_duplicado_con_informacion_de_negocio(self):
+        from apps.catalogos.models import TipoRegistro
+        from apps.hallazgos.models import Hallazgo
+
+        tipo = TipoRegistro.objects.create(codigo="INCIDENTE", nombre="Incidente")
+        Hallazgo.objects.create(
+            codigo="SAC-INC-2026-0001",
+            titulo="Hallazgo del duplicado",
+            tipo_registro=tipo,
+            proceso=self.proceso,
+            responsable=self.duplicado,
+            registrado_por=self.duplicado,
+            updated_by=self.duplicado,
+        )
+
+        with self.assertRaisesMessage(CommandError, "información de negocio"):
+            call_command(
+                "fusionar_usuarios_duplicados",
+                principal_id=self.principal.pk,
+                duplicado_id=self.duplicado.pk,
+                dry_run=True,
+                stdout=StringIO(),
+            )
 
 
 class RelationalSyncFallbackTests(TestCase):
