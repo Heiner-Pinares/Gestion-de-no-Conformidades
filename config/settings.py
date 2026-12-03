@@ -199,6 +199,12 @@ MEDIA_URL = "/evidencias-privadas/"  # Nunca publicada como directorio estático
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 MAX_EVIDENCE_SIZE = 10 * 1024 * 1024
+# El respaldo se procesa por streaming/archivo temporal; este límite protege
+# contra cargas accidentales sin impedir expedientes con muchas evidencias.
+MAX_BACKUP_UPLOAD_SIZE = env.int("MAX_BACKUP_UPLOAD_SIZE", default=20 * 1024**3)
+MAX_BACKUP_UNCOMPRESSED_SIZE = env.int(
+    "MAX_BACKUP_UNCOMPRESSED_SIZE", default=20 * 1024**3
+)
 FILE_UPLOAD_PERMISSIONS = 0o600
 FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o700
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

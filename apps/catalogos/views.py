@@ -1,5 +1,7 @@
 """Gobernanza, sin poderes de validación implícitos."""
 import csv
+import tempfile
+from datetime import datetime
 from urllib.parse import urlencode
 from functools import wraps
 from django.contrib import messages
@@ -12,7 +14,7 @@ from django.db.models.deletion import ProtectedError
 from django.db.models import Case, CharField, Count, F, Q, When
 from django.db.models.functions import ExtractMonth
 from django.forms.models import model_to_dict
-from django.http import Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -21,7 +23,7 @@ from apps.accounts.models import Usuario, UsuarioRol
 from apps.accounts.permissions import es_administrador, es_validador
 from .forms import (
     CATALOGOS, ConfiguracionImpactoForm, ConfiguracionUrgenciaForm,
-    CorreoCompromisoCatalogoForm, formulario_catalogo,
+    CorreoCompromisoCatalogoForm, RestaurarRespaldoForm, formulario_catalogo,
 )
 from .models import (
     AuditoriaAdministracion, Catalogo, ConfiguracionImpacto, ConfiguracionUrgencia,
@@ -31,6 +33,7 @@ from .services import (
     TIPO_COPIA, TIPO_PARA, correos_queryset, detalle_actividad,
     guardar_correo, tipo_correo, actividades_queryset,
 )
+from .services.respaldo import ErrorRespaldo, crear_respaldo, restaurar_respaldo
 
 
 TIPO_ACTIVIDADES = "actividades"
@@ -316,6 +319,45 @@ def catalogos_correos(request):
         "correos_para": correos_queryset(TIPO_PARA).order_by("-activo", "nombre"),
         "correos_copia": correos_queryset(TIPO_COPIA).order_by("-activo", "nombre"),
     })
+
+
+@solo_admin
+def respaldo_portal(request):
+    form = RestaurarRespaldoForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            resultado = restaurar_respaldo(form.cleaned_data["archivo"])
+        except ErrorRespaldo as error:
+            form.add_error("archivo", str(error))
+        else:
+            messages.success(
+                request,
+                f"Respaldo restaurado correctamente: {resultado.registros} registros y "
+                f"{resultado.evidencias} documentos verificados.",
+            )
+            return redirect("respaldo_portal")
+    return render(request, "administrador/respaldo_portal.html", {"form": form})
+
+
+@solo_admin
+def respaldo_descargar(request):
+    archivo = tempfile.TemporaryFile(mode="w+b")
+    try:
+        crear_respaldo(archivo)
+    except Exception:
+        archivo.close()
+        raise
+    archivo.seek(0)
+    nombre = f"portal-nc-respaldo-{datetime.now():%Y%m%d-%H%M%S}.zip"
+    respuesta = FileResponse(
+        archivo,
+        as_attachment=True,
+        filename=nombre,
+        content_type="application/zip",
+    )
+    respuesta["Cache-Control"] = "no-store, private"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta
 
 
 @solo_admin

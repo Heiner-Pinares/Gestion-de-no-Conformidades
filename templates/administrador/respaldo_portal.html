@@ -1,0 +1,53 @@
+{% extends 'base_admin.html' %}
+{% block title %}Respaldo completo{% endblock %}
+{% block content %}
+<div class="admin-page-head">
+  <div>
+    <h1>Respaldo completo del portal</h1>
+    <p>Protege usuarios, catálogos, hallazgos, compromisos, seguimientos, auditoría y documentos de evidencia.</p>
+  </div>
+  <div class="toolbar"><a class="btn" href="{% url 'catalogos' %}">← Catálogos</a></div>
+</div>
+
+<section class="admin-catalog-grid backup-grid">
+  <article class="admin-catalog-card backup-card">
+    <span class="admin-catalog-icon">↓</span>
+    <div>
+      <h2>Descargar copia completa</h2>
+      <p>Genera un único archivo ZIP con todos los registros y el contenido original de cada evidencia.</p>
+      <ul class="backup-list">
+        <li>Incluye usuarios, roles y configuración funcional.</li>
+        <li>Incluye expedientes completos y archivos BLOB.</li>
+        <li>Verifica cada archivo mediante SHA-256.</li>
+      </ul>
+    </div>
+    <div class="admin-catalog-meta">
+      <span>Guárdalo en una ubicación corporativa segura.</span>
+      <a class="admin-primary backup-button" href="{% url 'respaldo_descargar' %}">Descargar respaldo</a>
+    </div>
+  </article>
+
+  <article class="admin-catalog-card backup-card backup-restore-card">
+    <span class="admin-catalog-icon">↑</span>
+    <div>
+      <h2>Restaurar una copia</h2>
+      <p>Reemplaza la información actual por el contenido exacto de un respaldo compatible.</p>
+      <div class="alert backup-warning"><strong>Atención:</strong> la restauración reemplaza los datos actuales. Descarga primero una copia reciente y realiza esta operación sin otros usuarios trabajando.</div>
+      <form method="post" enctype="multipart/form-data" class="backup-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert error">{{ form.non_field_errors }}</div>{% endif %}
+        <label><span>{{ form.archivo.label }}</span>{{ form.archivo }}{% if form.archivo.help_text %}<small>{{ form.archivo.help_text }}</small>{% endif %}{% for error in form.archivo.errors %}<small class="errorlist">{{ error }}</small>{% endfor %}</label>
+        <label class="backup-check">{{ form.copia_actual_confirmada }}<span>{{ form.copia_actual_confirmada.label }}</span></label>
+        {% for error in form.copia_actual_confirmada.errors %}<small class="errorlist">{{ error }}</small>{% endfor %}
+        <label><span>{{ form.confirmacion.label }}</span>{{ form.confirmacion }}{% for error in form.confirmacion.errors %}<small class="errorlist">{{ error }}</small>{% endfor %}</label>
+        <button class="admin-primary backup-danger" type="submit">Validar y restaurar</button>
+      </form>
+    </div>
+  </article>
+</section>
+
+<section class="admin-panel backup-scope">
+  <h2>Alcance de la copia</h2>
+  <p>La copia contiene toda la información funcional del Portal NC, incluidos los documentos. No incluye contraseñas de Oracle, credenciales de correo, archivos <code>.env</code>, código fuente ni sesiones abiertas.</p>
+</section>
+{% endblock %}

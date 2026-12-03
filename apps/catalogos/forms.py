@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from apps.accounts.models import UsuarioRol
 from .models import (
     CategoriaCausa, ConfiguracionImpacto, ConfiguracionUrgencia, FuenteDeteccion, Impacto, MatrizPrioridad, PreguntaCausa,
@@ -141,6 +142,43 @@ class CorreoCompromisoCatalogoForm(forms.Form):
 
     def clean_correo(self):
         return self.cleaned_data["correo"].strip()
+
+
+class RestaurarRespaldoForm(forms.Form):
+    archivo = forms.FileField(
+        label="Archivo de respaldo",
+        help_text="Selecciona el archivo .zip descargado desde este portal.",
+        widget=forms.ClearableFileInput(attrs={
+            "class": "input",
+            "accept": ".zip,application/zip",
+        }),
+    )
+    copia_actual_confirmada = forms.BooleanField(
+        label="Confirmo que descargué una copia actual antes de restaurar.",
+    )
+    confirmacion = forms.CharField(
+        label='Escribe "RESTAURAR" para confirmar',
+        max_length=20,
+        widget=forms.TextInput(attrs={
+            "class": "input",
+            "autocomplete": "off",
+            "placeholder": "RESTAURAR",
+        }),
+    )
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data["archivo"]
+        if not archivo.name.lower().endswith(".zip"):
+            raise forms.ValidationError("El respaldo debe ser un archivo .zip.")
+        maximo = getattr(settings, "MAX_BACKUP_UPLOAD_SIZE", 20 * 1024**3)
+        if archivo.size > maximo:
+            raise forms.ValidationError("El respaldo supera el tamaño máximo configurado.")
+        return archivo
+
+    def clean_confirmacion(self):
+        if self.cleaned_data["confirmacion"].strip().upper() != "RESTAURAR":
+            raise forms.ValidationError('Escribe exactamente "RESTAURAR".')
+        return "RESTAURAR"
 
 
 # Lista explícita: nunca aceptar un nombre de modelo enviado por el navegador.
