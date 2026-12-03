@@ -10,7 +10,7 @@ from apps.accounts.domain_auth import (
     CODIGO_DOMINIO_RE, codigo_identidad_directorio, identidad_directorio,
     normalizar_codigo,
 )
-from apps.accounts.management.commands.importar_usuarios_operaciones import preparar_filas
+from apps.accounts.management.commands.importar_usuarios_operaciones import leer_xlsx
 from apps.accounts.models import Usuario
 from apps.catalogos.models import AuditoriaAdministracion
 
@@ -37,7 +37,36 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        filas = preparar_filas(options["archivo"])
+        filas_excel = iter(leer_xlsx(options["archivo"]))
+        try:
+            cabecera = [str(valor).strip() for valor in next(filas_excel)]
+        except StopIteration as error:
+            raise CommandError("El XLSX está vacío.") from error
+        columnas = {
+            "codigo": "Cod. Comunicación",
+            "email": "Correo electrónico",
+        }
+        indices = {}
+        for clave, etiqueta in columnas.items():
+            try:
+                indices[clave] = cabecera.index(etiqueta)
+            except ValueError as error:
+                raise CommandError(f"Falta la columna requerida: {etiqueta}") from error
+        filas = []
+        for numero, fila in enumerate(filas_excel, start=2):
+            datos = {
+                clave: (fila[indice].strip() if indice < len(fila) else "")
+                for clave, indice in indices.items()
+            }
+            if not any(datos.values()):
+                continue
+            if not datos["codigo"] or not datos["email"]:
+                raise CommandError(
+                    f"Fila {numero}: complete Cod. Comunicación y Correo electrónico."
+                )
+            filas.append({**datos, "fila": numero})
+        if not filas:
+            raise CommandError("No se encontraron usuarios para vincular.")
         codigos = {}
         correos = set()
         errores = []

@@ -497,6 +497,36 @@ class VincularUsuariosDirectorioTests(TestCase):
             self.assertEqual(usuario.username, username)
             self.assertTrue(usuario.corporate_identifier.startswith("ldap:CLARO:C"))
 
+    def test_acepta_plantilla_minima_de_codigo_y_correo(self):
+        filas = [
+            ["Cod. Comunicación", "Correo electrónico"],
+            ["C10001", "carlos1@claro.com.pe"],
+            ["C10002", "carlos2@claro.com.pe"],
+            ["C10003", "maria.gomez@claro.com.pe"],
+        ]
+
+        def celda(columna, fila, valor):
+            return f'<c r="{columna}{fila}" t="inlineStr"><is><t>{valor}</t></is></c>'
+
+        cuerpo = "".join(
+            f'<row r="{numero}">{celda("A", numero, valores[0])}{celda("B", numero, valores[1])}</row>'
+            for numero, valores in enumerate(filas, 1)
+        )
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f'<sheetData>{cuerpo}</sheetData></worksheet>'
+        )
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "vinculacion.xlsx"
+            with ZipFile(ruta, "w") as archivo:
+                archivo.writestr("xl/worksheets/sheet1.xml", xml)
+
+            salida = StringIO()
+            call_command("vincular_usuarios_directorio", ruta, dry_run=True, stdout=salida)
+
+        self.assertIn("3 usuarios inequívocos", salida.getvalue())
+
 
 class ProbarDirectorioCommandTests(TestCase):
     @patch("apps.accounts.management.commands.probar_directorio.getpass")

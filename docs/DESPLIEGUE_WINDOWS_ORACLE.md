@@ -181,9 +181,9 @@ No cambie `LDAP_ENABLED=False` hasta terminar estos pasos:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\instalar_windows_oracle.ps1"
 ```
 
-3. Use el XLSX oficial de usuarios que contiene `Cod. Comunicación`, `Correo
-   electrónico`, `Nombre completo` y `Área`. Primero haga una validación sin
-   cambios:
+3. Complete la plantilla de vinculación. Solo requiere `Cod. Comunicación` y
+   `Correo electrónico`; no vuelve a cargar ni modifica cargo, jefe, área,
+   gerencia, roles o hallazgos. Primero haga una validación sin cambios:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py vincular_usuarios_directorio "D:\Ruta\usuarios_operaciones.xlsx" --dry-run
