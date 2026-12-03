@@ -145,6 +145,110 @@ class Recorridos(TestCase):
         self.assertEqual(h.ciclo_actual.responsable_cierre, self.admin)
         self.assertEqual(h.ciclo_actual.resultado_cierre, 'EFICAZ')
 
+    def test_administrador_navega_y_corrige_todas_las_etapas_desde_el_stepper(self):
+        h = self.crear()
+        actividad = self.inmediata(h)
+        self.verificar(h)
+        self.paso(h, 'cerrar', self.admin)
+        h.refresh_from_db()
+        actividad.refresh_from_db()
+        estado_cerrado = h.estado
+        self.client.force_login(self.admin)
+
+        detalle = self.client.get(reverse('hallazgo_detalle', args=[h.pk]))
+        for etapa in range(1, 5):
+            self.assertContains(
+                detalle,
+                reverse('hallazgo_etapa_admin', args=[h.pk, etapa]),
+            )
+        self.assertContains(detalle, 'admin-step-link', count=4)
+
+        identificacion = self.client.get(
+            reverse('hallazgo_etapa_admin', args=[h.pk, 1]), follow=True,
+        )
+        self.assertEqual(identificacion.status_code, 200)
+        self.assertContains(identificacion, 'Guardar corrección administrativa')
+
+        causa = self.client.get(
+            reverse('hallazgo_etapa_admin', args=[h.pk, 2]), follow=True,
+        )
+        self.assertEqual(causa.status_code, 200)
+        self.assertContains(causa, 'Edición administrativa:')
+        datos_causa = {
+            'causa_categoria': 'METODO',
+            'causa_raiz': 'Causa documentada posteriormente por administración.',
+            'finalizar': '1',
+        }
+        for pregunta in PreguntaCausa.objects.all():
+            if pregunta.texto.strip().rstrip(':').casefold() != 'otro':
+                datos_causa['r_' + pregunta.codigo.replace('.', '_')] = 'NO'
+        correccion_causa = self.client.post(
+            reverse('hallazgo_causa', args=[h.pk]), datos_causa,
+        )
+        self.assertRedirects(correccion_causa, reverse('hallazgo_detalle', args=[h.pk]))
+        h.refresh_from_db()
+        self.assertEqual(h.estado, estado_cerrado)
+        self.assertEqual(
+            h.ciclo_actual.causa_raiz,
+            'Causa documentada posteriormente por administración.',
+        )
+        self.assertTrue(h.historial.filter(accion='ACTUALIZAR_ANALISIS_ADMIN').exists())
+
+        compromisos = self.client.get(
+            reverse('hallazgo_etapa_admin', args=[h.pk, 3]), follow=True,
+        )
+        self.assertEqual(compromisos.status_code, 200)
+        self.assertContains(compromisos, f'name="accion-{actividad.pk}-estado"')
+        correccion_compromiso = self.client.post(
+            reverse('hallazgo_acciones_seguimiento', args=[h.pk]),
+            {
+                'accion': 'guardar',
+                f'accion-{actividad.pk}-tipo': 'INMEDIATA',
+                f'accion-{actividad.pk}-descripcion': 'Compromiso corregido por administración',
+                f'accion-{actividad.pk}-responsable': self.ajeno.pk,
+                f'accion-{actividad.pk}-fet_inicial': actividad.fet_inicial.isoformat(),
+                f'accion-{actividad.pk}-fecha_vigente': actividad.fecha_vigente.isoformat(),
+                f'accion-{actividad.pk}-fecha_real': actividad.fecha_real.isoformat(),
+                f'accion-{actividad.pk}-estado': 'COMPLETADA',
+            },
+        )
+        self.assertRedirects(
+            correccion_compromiso,
+            reverse('hallazgo_acciones_seguimiento', args=[h.pk]),
+        )
+        actividad.refresh_from_db()
+        h.refresh_from_db()
+        self.assertEqual(actividad.descripcion, 'Compromiso corregido por administración')
+        self.assertEqual(actividad.responsable, self.ajeno)
+        self.assertEqual(h.estado, estado_cerrado)
+        self.assertTrue(h.historial.filter(accion='CORRECCION_ACCION_ADMIN').exists())
+
+        evaluacion = self.client.get(
+            reverse('hallazgo_etapa_admin', args=[h.pk, 4]), follow=True,
+        )
+        self.assertEqual(evaluacion.status_code, 200)
+        self.assertContains(evaluacion, 'Guardar corrección administrativa')
+
+        cantidad_evaluaciones = h.ciclo_actual.evaluaciones.count()
+        respuesta = self.client.post(reverse('hallazgo_eficacia', args=[h.pk]), {
+            'fecha_evaluacion': timezone.localdate().isoformat(),
+            'resultado': 'EFICAZ',
+            'comentario': 'Evaluación corregida por el administrador con sustento actualizado.',
+        })
+        self.assertRedirects(respuesta, reverse('hallazgo_detalle', args=[h.pk]))
+        h.refresh_from_db()
+        self.assertEqual(h.estado, estado_cerrado)
+        self.assertEqual(h.ciclo_actual.evaluaciones.count(), cantidad_evaluaciones)
+        self.assertEqual(
+            h.ciclo_actual.evaluaciones.first().comentario,
+            'Evaluación corregida por el administrador con sustento actualizado.',
+        )
+        self.assertTrue(h.historial.filter(accion='ACTUALIZAR_EVALUACION_ADMIN').exists())
+
+        self.client.force_login(self.usuario)
+        detalle_usuario = self.client.get(reverse('hallazgo_detalle', args=[h.pk]))
+        self.assertNotContains(detalle_usuario, 'admin-step-link')
+
     def test_paso_cuatro_exige_todas_las_actividades_completadas_al_cien(self):
         h=self.crear(); self.paso(h,'enviar'); self.paso(h,'validar',self.calidad); self.paso(h,'iniciar_inmediata')
         actividad=self.accion(h)

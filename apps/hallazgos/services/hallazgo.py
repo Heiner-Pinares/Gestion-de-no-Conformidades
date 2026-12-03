@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from apps.accounts.permissions import es_participante_hallazgo, puede_validar
+from apps.accounts.permissions import es_administrador, es_participante_hallazgo, puede_validar
 from apps.catalogos.models import AuditoriaAdministracion, MatrizPrioridad
 from apps.catalogos.services import actividades_para, catalogo_identificacion
 from apps.hallazgos.models import CorrelativoSAC, Hallazgo
@@ -191,20 +191,21 @@ class HallazgoService:
     def actualizar(*, usuario, hallazgo, datos, version=None, completo=False):
         hallazgo = bloquear(hallazgo, version)
         campos_permitidos(datos, CAMPOS_HALLAZGO)
+        administrador = es_administrador(usuario)
         es_autor = es_participante_hallazgo(usuario, hallazgo)
         es_revisor = hallazgo.estado == "PENDIENTE_VALIDACION" and puede_validar(usuario, hallazgo)
         ciclo = hallazgo.ciclo_actual
         accion_sin_actividades = hallazgo.estado == "ACCION_INMEDIATA" and ciclo is not None and not ciclo.acciones.exists()
-        if not (es_autor and (hallazgo.estado in {"BORRADOR", "DEVUELTO", "EN_ANALISIS"} or accion_sin_actividades)) and not es_revisor:
+        if not administrador and not (es_autor and (hallazgo.estado in {"BORRADOR", "DEVUELTO", "EN_ANALISIS"} or accion_sin_actividades)) and not es_revisor:
             raise PermissionDenied("La identificación solo se puede corregir antes de registrar actividades o tras una devolución.")
         tipo_nuevo = datos.get("tipo_registro", hallazgo.tipo_registro)
         cambio_tipo = tipo_nuevo.pk != hallazgo.tipo_registro_id
-        if cambio_tipo:
+        if cambio_tipo and not administrador:
             exigir(
                 es_autor and (hallazgo.estado == "EN_ANALISIS" or accion_sin_actividades),
                 "El tipo solo puede corregirse antes de registrar actividades.",
             )
-        if es_revisor:
+        if es_revisor and not administrador:
             # No puede reasignar proceso para atribuirse autoridad sobre otro caso.
             exigir(datos.get("proceso", hallazgo.proceso).pk == hallazgo.proceso_id, "El proceso solo puede corregirse tras devolver el registro.")
         estado_anterior = hallazgo.estado
@@ -219,7 +220,7 @@ class HallazgoService:
             hallazgo.codigo = CodigoSACService.generar(tipo=tipo_nuevo)
         for campo, valor in datos.items():
             setattr(hallazgo, campo, valor)
-        if hallazgo.estado in {"EN_ANALISIS", "ACCION_INMEDIATA"} and ciclo is not None and not ciclo.acciones.exists():
+        if not administrador and hallazgo.estado in {"EN_ANALISIS", "ACCION_INMEDIATA"} and ciclo is not None and not ciclo.acciones.exists():
             hallazgo.estado = "EN_ANALISIS" if hallazgo.es_critica == "SI" else "ACCION_INMEDIATA"
         validar_datos(
             hallazgo,

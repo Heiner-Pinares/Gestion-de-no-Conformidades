@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.utils import timezone
+from apps.accounts.permissions import es_administrador, exigir_administrador
 from apps.catalogos.models import PreguntaCausa
 from .common import bloquear, campos_permitidos, ciclo_vigente, editable, exigir, gestionar, registrar
 
@@ -13,20 +14,28 @@ class CausaService:
     def guardar(*, usuario, hallazgo, datos, finalizar=False):
         hallazgo = bloquear(hallazgo)
         gestionar(usuario, hallazgo)
-        ciclo = ciclo_vigente(hallazgo)
+        administrador = es_administrador(usuario)
+        if administrador:
+            exigir_administrador(usuario)
+            ciclo = hallazgo.ciclo_actual
+            exigir(ciclo is not None, "El hallazgo todavía no tiene un plan para analizar.")
+        else:
+            ciclo = ciclo_vigente(hallazgo)
         estados_editables = {"EN_ANALISIS", "PBI_EN_GESTION"}
         if ciclo.analisis_fin is None:
             # Recupera planes históricos/inconsistentes que avanzaron al paso 3
             # sin finalizar el análisis. No reabre análisis ya cerrados ni altera
             # los compromisos existentes.
             estados_editables.update({"ACCION_INMEDIATA", "PLAN_ACCION", "EN_IMPLEMENTACION"})
-        editable(hallazgo, estados_editables)
+        if not administrador:
+            editable(hallazgo, estados_editables)
         campos_permitidos(datos, ["respuestas", "otros_activos", "control", "causa_categoria", "causa_raiz"])
         analisis = ciclo
         if analisis.analisis_inicio is None:
             analisis.analisis_inicio = timezone.now()
             analisis.analisis_responsable = usuario
-        exigir(analisis.analisis_fin is None, "El análisis finalizado es histórico. Una nueva gestión requiere un nuevo plan.")
+        if not administrador:
+            exigir(analisis.analisis_fin is None, "El análisis finalizado es histórico. Una nueva gestión requiere un nuevo plan.")
         if not analisis.checklist_snapshot:
             preguntas = PreguntaCausa.objects.filter(activo=True, categoria__activo=True).order_by("categoria__orden", "orden")
             analisis.checklist_snapshot = [{
@@ -87,7 +96,13 @@ class CausaService:
             obligatorias = set(snapshot) - otros_validos
             respondidas = {str(item["pregunta_id"]) for item in analisis.respuestas}
             exigir(obligatorias <= respondidas, "Responda todas las preguntas del checklist 6M del plan.")
-            analisis.analisis_fin = timezone.now()
+            if analisis.analisis_fin is None:
+                analisis.analisis_fin = timezone.now()
         analisis.save()
-        registrar(hallazgo, usuario, "FINALIZAR_ANALISIS" if finalizar else "GUARDAR_ANALISIS", metadata={"analisis": analisis.pk, "ciclo": ciclo.numero, "respuestas": len(respuestas)})
+        accion_historial = (
+            "ACTUALIZAR_ANALISIS_ADMIN"
+            if administrador
+            else ("FINALIZAR_ANALISIS" if finalizar else "GUARDAR_ANALISIS")
+        )
+        registrar(hallazgo, usuario, accion_historial, metadata={"analisis": analisis.pk, "ciclo": ciclo.numero, "respuestas": len(respuestas)})
         return analisis

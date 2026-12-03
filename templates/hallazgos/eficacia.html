@@ -8,6 +8,7 @@
   <h1 class="page-title">4. Evaluación de eficacia y cierre</h1>
   <p class="page-sub">La evaluación utiliza el seguimiento de las actividades relacionadas a la NC.</p>
   {% include 'includes/stepper.html' %}
+  {% if edicion_administrativa %}<div class="info"><div class="i">i</div><div><b>Edición administrativa:</b> este formulario corrige la evaluación vigente sin reabrir, cerrar ni cambiar el estado del hallazgo. La corrección quedará registrada en el historial.</div></div>{% endif %}
 
   <form method="post" class="card efficacy-card spaced">
     {% csrf_token %}
@@ -26,7 +27,7 @@
     </div>
     <div class="form-actions">
       <a class="btn" href="{% url 'hallazgo_acciones_seguimiento' hallazgo.pk %}">← Volver a actividades</a>
-      <button class="btn primary" type="submit">Guardar evaluación</button>
+      <button class="btn primary" type="submit">{% if edicion_administrativa and ultima_evaluacion %}Guardar corrección administrativa{% else %}Guardar evaluación{% endif %}</button>
     </div>
   </form>
 </div>

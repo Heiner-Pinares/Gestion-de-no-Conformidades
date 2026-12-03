@@ -1,6 +1,7 @@
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
+from apps.accounts.permissions import exigir_administrador
 from apps.hallazgos.models import ComunicacionHallazgo, EvaluacionEficacia, PBI
 from .common import (bloquear, campos_permitidos, ciclo_vigente, editable, exigir,
     gestionar, notificar, nuevo_ciclo, registrar, tratamiento_completo, validar)
@@ -55,25 +56,44 @@ class ComunicacionService:
 class EficaciaService:
     @staticmethod
     @transaction.atomic
-    def evaluar(*, usuario, hallazgo, datos):
+    def evaluar(*, usuario, hallazgo, datos, edicion_administrativa=False):
         hallazgo = bloquear(hallazgo)
-        try:
-            validar(usuario, hallazgo, "evaluar_eficacia")
-        except PermissionDenied:
-            gestionar(usuario, hallazgo)
-        editable(hallazgo, {"EN_VERIFICACION"})
         campos_permitidos(datos, ["fecha_evaluacion", "resultado", "comentario"])
-        ciclo = tratamiento_completo(hallazgo)
+        if edicion_administrativa:
+            exigir_administrador(usuario)
+            ciclo = hallazgo.ciclo_actual
+            exigir(ciclo is not None, "El hallazgo todavía no tiene un plan para evaluar.")
+            evaluacion = ciclo.evaluaciones.first()
+            if evaluacion is None:
+                ciclo = tratamiento_completo(hallazgo)
+        else:
+            try:
+                validar(usuario, hallazgo, "evaluar_eficacia")
+            except PermissionDenied:
+                gestionar(usuario, hallazgo)
+            editable(hallazgo, {"EN_VERIFICACION"})
+            ciclo = tratamiento_completo(hallazgo)
+            evaluacion = None
         fecha = datos.get("fecha_evaluacion")
         exigir(fecha is not None and timezone.localtime(ciclo.fecha_inicio).date() <= fecha <= timezone.localdate(), "La fecha de evaluación debe estar entre el inicio del plan y hoy.")
         exigir(bool(datos.get("comentario", "").strip()), "Fundamente el resultado de la evaluación.")
-        evaluacion = EvaluacionEficacia(ciclo=ciclo, evaluador=usuario, **datos)
+        if evaluacion is None:
+            evaluacion = EvaluacionEficacia(ciclo=ciclo, evaluador=usuario)
+        for campo, valor in datos.items():
+            setattr(evaluacion, campo, valor)
         evaluacion.full_clean()
         evaluacion.save()
         anterior = hallazgo.estado
-        if evaluacion.resultado == "NO_EFICAZ":
+        if not edicion_administrativa and evaluacion.resultado == "NO_EFICAZ":
             nuevo_ciclo(hallazgo, usuario, f"Tratamiento no eficaz: {evaluacion.comentario}")
             hallazgo.estado = "REABIERTO"
-        registrar(hallazgo, usuario, "EVALUACION_EFICACIA", evaluacion.comentario, anterior=anterior, metadata={"resultado": evaluacion.resultado, "ciclo": ciclo.numero, "evaluacion": evaluacion.pk})
+        registrar(
+            hallazgo,
+            usuario,
+            "ACTUALIZAR_EVALUACION_ADMIN" if edicion_administrativa else "EVALUACION_EFICACIA",
+            evaluacion.comentario,
+            anterior=anterior,
+            metadata={"resultado": evaluacion.resultado, "ciclo": ciclo.numero, "evaluacion": evaluacion.pk},
+        )
         notificar(hallazgo, "evaluacion_eficacia", f"Resultado: {evaluacion.get_resultado_display()}. {evaluacion.comentario}")
         return evaluacion

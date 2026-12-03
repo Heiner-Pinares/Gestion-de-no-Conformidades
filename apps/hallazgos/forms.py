@@ -145,7 +145,8 @@ class HallazgoForm(EstiloForm, forms.ModelForm):
                 and not instance.ciclo_actual.acciones.exists()
             )
         )
-        if instance and instance.pk and not puede_corregir:
+        administrador = bool(usuario and usuario.has_perm("accounts.administrar_plataforma"))
+        if instance and instance.pk and not puede_corregir and not administrador:
             self.fields["tipo_registro"].disabled = True
         elif usuario:
             self.fields["responsable"].initial = usuario.pk
@@ -477,9 +478,28 @@ class SeguimientoLineaForm(forms.Form):
     estado = forms.ChoiceField(choices=Accion.ESTADOS)
     fecha_real = forms.DateField(required=False, widget=FECHA)
 
-    def __init__(self, *args, accion=None, **kwargs):
+    def __init__(self, *args, accion=None, edicion_administrativa=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.accion = accion
+        self.edicion_administrativa = edicion_administrativa
+        if edicion_administrativa:
+            self.fields["tipo"] = forms.ChoiceField(choices=Accion.TIPOS_PLAN)
+            self.fields["descripcion"] = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}))
+            self.fields["responsable"] = forms.ModelChoiceField(
+                queryset=get_user_model().objects.filter(is_active=True).order_by(
+                    "first_name", "last_name", "username",
+                ),
+            )
+            self.fields["fet_inicial"] = forms.DateField(widget=FECHA)
+            self.fields["fecha_vigente"] = forms.DateField(widget=FECHA)
+            if accion:
+                self.initial.update({
+                    "tipo": accion.tipo,
+                    "descripcion": accion.descripcion,
+                    "responsable": accion.responsable_id,
+                    "fet_inicial": accion.fet_inicial,
+                    "fecha_vigente": accion.fecha_vigente,
+                })
         if accion and accion.estado == "EN_PROCESO":
             self.fields["estado"].choices = [
                 opcion for opcion in Accion.ESTADOS if opcion[0] != "PENDIENTE"
@@ -495,6 +515,11 @@ class SeguimientoLineaForm(forms.Form):
             self.add_error("fecha_real", "La fecha real solo corresponde a una actividad completada.")
         if fecha and (fecha < self.accion.fecha_inicio or fecha > timezone.localdate()):
             self.add_error("fecha_real", "La fecha real debe estar entre el inicio de la actividad y hoy.")
+        if self.edicion_administrativa:
+            for nombre in ("fet_inicial", "fecha_vigente"):
+                valor = datos.get(nombre)
+                if valor and valor < self.accion.fecha_inicio:
+                    self.add_error(nombre, "La fecha no puede ser anterior al inicio de la actividad.")
         return datos
 
 

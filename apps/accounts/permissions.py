@@ -35,6 +35,8 @@ def es_participante_hallazgo(usuario, hallazgo):
 def puede_gestionar(usuario, hallazgo):
     if not usuario.is_authenticated or not usuario.is_active:
         return False
+    if es_administrador(usuario):
+        return True
     participante = es_participante_hallazgo(usuario, hallazgo)
     calidad = tiene_permiso(usuario, "gestionar_tratamiento") and asignado_al_proceso(usuario, hallazgo)
     return participante or calidad

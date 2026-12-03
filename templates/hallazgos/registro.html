@@ -123,7 +123,7 @@
       </div>
     </div>
 
-    <div class="actions">{% if form.puede_continuar %}<button class="btn primary right" type="submit" name="accion" value="continuar">Continuar →</button>{% else %}<a class="btn right" href="{% url 'hallazgo_detalle' hallazgo.pk %}">Volver al hallazgo</a>{% endif %}</div>
+    <div class="actions">{% if edicion_administrativa %}<a class="btn" href="{% url 'hallazgo_detalle' hallazgo.pk %}">Cancelar</a><button class="btn primary right" type="submit" name="accion" value="guardar">Guardar corrección administrativa</button>{% elif form.puede_continuar %}<button class="btn primary right" type="submit" name="accion" value="continuar">Continuar →</button>{% else %}<a class="btn right" href="{% url 'hallazgo_detalle' hallazgo.pk %}">Volver al hallazgo</a>{% endif %}</div>
   </form>
   {{ form.matriz_prioridad|json_script:"matrizPrioridad" }}
   {{ codigos_sac|json_script:"codigosSac" }}

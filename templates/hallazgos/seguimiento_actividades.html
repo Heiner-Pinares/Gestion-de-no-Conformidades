@@ -4,6 +4,8 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/actividades.css' %}?v=3">{% endblock %}
 {% block content %}
 <div class="shell activity-page">
+  {% include 'includes/stepper.html' %}
+  {% if edicion_administrativa %}<div class="info activity-info"><div class="i">i</div><div><b>Edición administrativa:</b> puedes corregir el estado y la fecha real de compromisos terminados o cancelados. Los cambios no alteran automáticamente la etapa del hallazgo y quedan registrados en el historial.</div></div>{% endif %}
   <form method="post">
     {% csrf_token %}
     <div class="activity-follow-head">
@@ -42,11 +44,11 @@
             {% with accion=linea.accion %}
             <tr>
               <td><strong class="case-code">{{ accion.codigo }}</strong></td>
-              <td>{{ accion.descripcion }}</td>
-              <td>{{ accion.responsable|default:'Sin asignar' }}</td>
-              <td>{{ accion.fet_inicial|date:'d/m/Y'|default:'—' }}</td>
+              <td>{% if edicion_administrativa %}{{ linea.form.tipo }}{{ linea.form.tipo.errors }}{{ linea.form.descripcion }}{{ linea.form.descripcion.errors }}{% else %}{{ accion.descripcion }}{% endif %}</td>
+              <td>{% if edicion_administrativa %}{{ linea.form.responsable }}{{ linea.form.responsable.errors }}{% else %}{{ accion.responsable|default:'Sin asignar' }}{% endif %}</td>
+              <td>{% if edicion_administrativa %}{{ linea.form.fet_inicial }}{{ linea.form.fet_inicial.errors }}{% else %}{{ accion.fet_inicial|date:'d/m/Y'|default:'—' }}{% endif %}</td>
               {% for fecha in linea.reprogramaciones %}<td>{{ fecha }}</td>{% endfor %}
-              <td><strong>{{ accion.fecha_vigente|date:'d/m/Y'|default:'—' }}</strong></td>
+              <td>{% if edicion_administrativa %}{{ linea.form.fecha_vigente }}{{ linea.form.fecha_vigente.errors }}{% else %}<strong>{{ accion.fecha_vigente|date:'d/m/Y'|default:'—' }}</strong>{% endif %}</td>
               {% if linea.form %}
                 <td>{{ linea.form.fecha_real }}{{ linea.form.fecha_real.errors }}</td>
                 <td>{{ linea.form.estado }}{{ linea.form.estado.errors }}</td>

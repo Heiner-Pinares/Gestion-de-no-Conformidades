@@ -3,7 +3,7 @@ from datetime import date
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
-from apps.accounts.permissions import puede_gestionar
+from apps.accounts.permissions import es_administrador, puede_gestionar
 from apps.hallazgos.models import Accion, HistorialHallazgo
 from .common import (bloquear, campos_permitidos, ciclo_vigente, editable, exigir,
     gestionar, notificar, registrar)
@@ -11,14 +11,18 @@ from .common import (bloquear, campos_permitidos, ciclo_vigente, editable, exigi
 CAMPOS_ACCION = ["tipo", "descripcion", "responsable", "fecha_inicio", "fet_inicial", "estado", "resultado_esperado", "comentario"]
 
 
-def bloquear_accion(usuario, accion):
+def bloquear_accion(usuario, accion, *, edicion_administrativa=False):
     hallazgo = bloquear(accion.ciclo.hallazgo)
     accion = Accion.objects.select_for_update().get(pk=accion.pk)
     if not puede_gestionar(usuario, hallazgo) and not (accion.responsable_id == usuario.pk and usuario.has_perm("accounts.registrar_hallazgo")):
         raise PermissionDenied("No tiene autorización sobre esta acción.")
-    editable(hallazgo)
-    ciclo_vigente(hallazgo, accion)
-    exigir(accion.estado not in {"COMPLETADA", "CANCELADA"}, "Una acción terminada o cancelada es histórica; cree una nueva acción en el plan correspondiente.")
+    if edicion_administrativa:
+        exigir(es_administrador(usuario), "Solo un administrador puede corregir una actividad histórica.")
+        exigir(accion.ciclo_id == hallazgo.ciclo_actual.id, "Solo se puede corregir el plan actual del hallazgo.")
+    else:
+        editable(hallazgo)
+        ciclo_vigente(hallazgo, accion)
+        exigir(accion.estado not in {"COMPLETADA", "CANCELADA"}, "Una acción terminada o cancelada es histórica; cree una nueva acción en el plan correspondiente.")
     return hallazgo, accion
 
 
@@ -56,9 +60,16 @@ class AccionService:
 
     @staticmethod
     @transaction.atomic
-    def seguir(*, usuario, accion, datos):
-        hallazgo, accion = bloquear_accion(usuario, accion)
-        campos_permitidos(datos, ["estado", "porcentaje_avance", "fecha_real", "comentario"])
+    def seguir(*, usuario, accion, datos, edicion_administrativa=False):
+        hallazgo, accion = bloquear_accion(
+            usuario, accion, edicion_administrativa=edicion_administrativa,
+        )
+        campos_administrativos = ["tipo", "descripcion", "responsable", "fet_inicial", "fecha_vigente"]
+        campos_permitidos(
+            datos,
+            ["estado", "porcentaje_avance", "fecha_real", "comentario"]
+            + (campos_administrativos if edicion_administrativa else []),
+        )
         exigir(bool(datos.get("comentario", "").strip()), "Registre un comentario de seguimiento.")
         estado = datos.get("estado")
         avance = datos.get("porcentaje_avance")
@@ -67,10 +78,11 @@ class AccionService:
             "PENDIENTE": {"PENDIENTE", "EN_PROCESO", "COMPLETADA", "CANCELADA"},
             "EN_PROCESO": {"EN_PROCESO", "COMPLETADA", "CANCELADA"},
         }
-        exigir(
-            estado in transiciones.get(accion.estado, set()),
-            "La transición de estado solicitada no está permitida.",
-        )
+        if not edicion_administrativa:
+            exigir(
+                estado in transiciones.get(accion.estado, set()),
+                "La transición de estado solicitada no está permitida.",
+            )
         exigir(isinstance(avance, int) and 0 <= avance <= 100, "El avance debe estar entre 0 y 100.")
         fecha_real = datos.get("fecha_real")
         if estado == "COMPLETADA":
@@ -80,11 +92,44 @@ class AccionService:
             exigir(avance < 100 and fecha_real is None, "Una acción no terminada no puede tener 100% ni fecha real de finalización.")
             exigir(estado != "PENDIENTE" or avance == 0, "Una acción pendiente debe tener avance 0%.")
             exigir(estado != "CANCELADA" or avance == 0, "Una acción cancelada debe tener avance 0%.")
+        antes = {
+            campo: str(getattr(accion, campo))
+            for campo in campos_administrativos + ["estado", "porcentaje_avance", "fecha_real"]
+        }
+        if edicion_administrativa:
+            exigir(datos.get("tipo") in dict(Accion.TIPOS_PLAN), "Seleccione un tipo de compromiso válido.")
+            exigir(bool(datos.get("descripcion", "").strip()), "La descripción del compromiso es obligatoria.")
+            exigir(datos.get("responsable") is not None and datos["responsable"].is_active, "Seleccione un responsable activo.")
+            for nombre in ("fet_inicial", "fecha_vigente"):
+                exigir(datos.get(nombre) is not None, "Complete las fechas del compromiso.")
+                exigir(datos[nombre] >= accion.fecha_inicio, "Las fechas no pueden ser anteriores al inicio de la actividad.")
+            for campo in campos_administrativos:
+                setattr(accion, campo, datos[campo])
+            accion.resultado_esperado = datos["descripcion"].strip()
         accion.estado, accion.porcentaje_avance, accion.fecha_real = estado, avance, fecha_real
         accion.comentario = datos["comentario"]
         accion.full_clean()
         accion.save()
-        registrar(hallazgo, usuario, "SEGUIMIENTO_ACCION", datos["comentario"], accion_relacionada=accion, metadata={"accion": accion.codigo, "estado": estado, "avance": avance, "fecha_real": str(fecha_real)})
+        registrar(
+            hallazgo,
+            usuario,
+            "CORRECCION_ACCION_ADMIN" if edicion_administrativa else "SEGUIMIENTO_ACCION",
+            datos["comentario"],
+            accion_relacionada=accion,
+            metadata={
+                "accion": accion.codigo,
+                "estado": estado,
+                "avance": avance,
+                "fecha_real": str(fecha_real),
+                **({
+                    "antes": antes,
+                    "despues": {
+                        campo: str(getattr(accion, campo))
+                        for campo in campos_administrativos + ["estado", "porcentaje_avance", "fecha_real"]
+                    },
+                } if edicion_administrativa else {}),
+            },
+        )
         return accion
 
     @staticmethod

@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.permissions import (
     es_administrador,
     es_participante_hallazgo,
+    exigir_administrador,
     puede_gestionar,
     puede_validar,
     puede_ver,
@@ -226,11 +227,12 @@ def hallazgo_crear(request):
 @login_required
 def hallazgo_editar(request, pk):
     hallazgo = obtener_hallazgo(request.user, pk)
+    administrador = es_administrador(request.user)
     autor = es_participante_hallazgo(request.user, hallazgo)
     revisor = puede_validar(request.user, hallazgo) and hallazgo.estado == "PENDIENTE_VALIDACION"
     ciclo = hallazgo.ciclo_actual
     accion_sin_actividades = hallazgo.estado == "ACCION_INMEDIATA" and ciclo is not None and not ciclo.acciones.exists()
-    if not ((autor and (hallazgo.estado in ["BORRADOR", "DEVUELTO", "EN_ANALISIS"] or accion_sin_actividades)) or revisor):
+    if not administrador and not ((autor and (hallazgo.estado in ["BORRADOR", "DEVUELTO", "EN_ANALISIS"] or accion_sin_actividades)) or revisor):
         raise PermissionDenied
     version = hallazgo.version
     form = HallazgoForm(request.POST or None, instance=hallazgo, usuario=request.user)
@@ -258,7 +260,33 @@ def hallazgo_editar(request, pk):
         version=version,
         titulo="Corregir identificación",
         timeline=timeline_hallazgo(hallazgo),
+        edicion_administrativa=administrador,
     ))
+
+
+@login_required
+def hallazgo_etapa_admin(request, pk, etapa):
+    """Navegación auditada entre etapas, exclusiva del administrador."""
+    exigir_administrador(request.user)
+    hallazgo = obtener_hallazgo(request.user, pk)
+    if etapa == 1:
+        return redirect("hallazgo_editar", pk=pk)
+    if etapa == 2:
+        if hallazgo.ciclo_actual is None:
+            messages.warning(request, "Primero complete la identificación para crear el plan del hallazgo.")
+            return redirect("hallazgo_editar", pk=pk)
+        return redirect("hallazgo_causa", pk=pk)
+    if etapa == 3:
+        if hallazgo.ciclo_actual is None:
+            messages.warning(request, "El hallazgo todavía no tiene un plan de compromisos.")
+            return redirect("hallazgo_detalle", pk=pk)
+        return redirect("hallazgo_acciones_seguimiento", pk=pk)
+    if etapa == 4:
+        if hallazgo.ciclo_actual is None:
+            messages.warning(request, "El hallazgo todavía no tiene un plan para evaluar.")
+            return redirect("hallazgo_detalle", pk=pk)
+        return redirect("hallazgo_eficacia", pk=pk)
+    raise Http404
 
 
 @login_required
@@ -734,12 +762,13 @@ def hallazgo_causa(request, pk):
     h = obtener_hallazgo(request.user, pk)
     exigir_gestion(request.user, h)
     ciclo = h.ciclo_actual
+    administrador = es_administrador(request.user)
     completando_analisis_pendiente = bool(
         ciclo
         and ciclo.analisis_fin is None
         and h.estado in {"ACCION_INMEDIATA", "PBI_EN_GESTION", "PLAN_ACCION", "EN_IMPLEMENTACION"}
     )
-    if h.estado != "EN_ANALISIS" and not completando_analisis_pendiente:
+    if not administrador and h.estado != "EN_ANALISIS" and not completando_analisis_pendiente:
         raise PermissionDenied
     analisis = ciclo
     form = AnalisisCausaForm(request.POST or None, instance=analisis)
@@ -748,12 +777,18 @@ def hallazgo_causa(request, pk):
         try:
             with transaction.atomic():
                 CausaService.guardar(usuario=request.user, hallazgo=h, datos=form.datos_servicio(), finalizar=finalizar)
-                if finalizar and h.estado == "EN_ANALISIS":
+                if finalizar and h.estado == "EN_ANALISIS" and not administrador:
                     h = WorkflowService.completar_analisis(usuario=request.user, hallazgo=h)
         except ValidationError as error:
             errores(form, error)
         else:
             if finalizar:
+                if administrador:
+                    messages.success(
+                        request,
+                        "El administrador actualizó el análisis de causa sin modificar el estado del hallazgo.",
+                    )
+                    return redirect("hallazgo_detalle", pk=pk)
                 if completando_analisis_pendiente:
                     messages.success(
                         request,
@@ -779,7 +814,7 @@ def hallazgo_causa(request, pk):
         if abrir:
             abrir_error = False
         grupos.append({"categoria": grupo["categoria"], "preguntas": preguntas, "otro": otro, "abrir": abrir})
-    return render(request, "hallazgos/causa.html", {"hallazgo": h, "ciclo": ciclo, "form": form, "grupos": grupos, "campos_control": [form[n] for n in form.fields if n.startswith("control_")], "timeline": timeline_hallazgo(h)})
+    return render(request, "hallazgos/causa.html", {"hallazgo": h, "ciclo": ciclo, "form": form, "grupos": grupos, "campos_control": [form[n] for n in form.fields if n.startswith("control_")], "timeline": timeline_hallazgo(h), "edicion_administrativa": administrador})
 
 
 @login_required
@@ -905,16 +940,18 @@ def hallazgo_acciones_creadas(request, pk):
 def hallazgo_acciones_seguimiento(request, pk):
     h = obtener_hallazgo(request.user, pk)
     exigir_gestion(request.user, h)
+    administrador = es_administrador(request.user)
     ciclo = h.ciclo_actual
     acciones = list(ciclo.acciones.select_related("responsable").prefetch_related("eventos") if ciclo else [])
     lineas = []
     todos_validos = True
     for accion in acciones:
         prefijo = f"accion-{accion.pk}"
-        formulario = None if accion.estado in {"COMPLETADA", "CANCELADA"} else SeguimientoLineaForm(
+        formulario = None if not administrador and accion.estado in {"COMPLETADA", "CANCELADA"} else SeguimientoLineaForm(
             request.POST or None,
             prefix=prefijo,
             accion=accion,
+            edicion_administrativa=administrador,
             initial={"estado": accion.estado, "fecha_real": accion.fecha_real},
         )
         if request.method == "POST" and formulario is not None:
@@ -935,14 +972,29 @@ def hallazgo_acciones_seguimiento(request, pk):
                         continue
                     estado = formulario.cleaned_data["estado"]
                     fecha_real = formulario.cleaned_data.get("fecha_real")
-                    if estado != accion.estado or fecha_real != accion.fecha_real:
+                    cambio_administrativo = administrador and any(
+                        formulario.cleaned_data[campo] != getattr(accion, campo)
+                        for campo in ("tipo", "descripcion", "responsable", "fet_inicial", "fecha_vigente")
+                    )
+                    if estado != accion.estado or fecha_real != accion.fecha_real or cambio_administrativo:
                         avance = 100 if estado == "COMPLETADA" else (50 if estado == "EN_PROCESO" else 0)
                         AccionService.seguir(usuario=request.user, accion=accion, datos={
                             "estado": estado,
                             "porcentaje_avance": avance,
                             "fecha_real": fecha_real,
-                            "comentario": "Actualización registrada desde el seguimiento de actividades.",
-                        })
+                            "comentario": (
+                                "Corrección administrativa registrada desde la navegación por etapas."
+                                if administrador
+                                else "Actualización registrada desde el seguimiento de actividades."
+                            ),
+                            **({
+                                "tipo": formulario.cleaned_data["tipo"],
+                                "descripcion": formulario.cleaned_data["descripcion"],
+                                "responsable": formulario.cleaned_data["responsable"],
+                                "fet_inicial": formulario.cleaned_data["fet_inicial"],
+                                "fecha_vigente": formulario.cleaned_data["fecha_vigente"],
+                            } if administrador else {}),
+                        }, edicion_administrativa=administrador)
                 h.refresh_from_db()
                 if accion_solicitada == "evaluar" and h.estado != "EN_VERIFICACION":
                     WorkflowService.ejecutar(usuario=request.user, hallazgo=h, accion="enviar_verificacion")
@@ -955,16 +1007,27 @@ def hallazgo_acciones_seguimiento(request, pk):
                     "El hallazgo fue enviado a Calidad para la evaluación de eficacia.",
                 )
                 return redirect("hallazgo_detalle", pk=h.pk)
-            messages.success(request, "El seguimiento de las actividades fue guardado.")
+            messages.success(
+                request,
+                "Las actividades fueron corregidas con trazabilidad administrativa."
+                if administrador
+                else "El seguimiento de las actividades fue guardado.",
+            )
             return redirect("hallazgo_acciones_seguimiento", pk=h.pk)
     actividades_vigentes = [a for a in acciones if a.estado != "CANCELADA"]
     total = len(actividades_vigentes)
     completadas = sum(a.estado == "COMPLETADA" for a in actividades_vigentes)
     progreso = round(100 * completadas / total) if total else 0
+    puede_evaluar = bool(
+        total > 0
+        and completadas == total
+        and h.estado in {"ACCION_INMEDIATA", "EN_IMPLEMENTACION"}
+    )
     return render(request, "hallazgos/seguimiento_actividades.html", {
         "hallazgo": h, "lineas": lineas, "total": total, "completadas": completadas,
-        "progreso": progreso, "puede_evaluar": total > 0 and completadas == total,
+        "progreso": progreso, "puede_evaluar": puede_evaluar,
         "pendientes": total - completadas, "error_general": error_general,
+        "timeline": timeline_hallazgo(h), "edicion_administrativa": administrador,
     })
 
 
@@ -1095,24 +1158,49 @@ def accion_reprogramacion_resolver(request, pk, decision):
 @login_required
 def hallazgo_eficacia(request, pk):
     h = obtener_hallazgo(request.user, pk)
-    autorizado = puede_validar(request.user, h) and request.user.has_perm("accounts.evaluar_eficacia")
-    if not autorizado or h.estado != "EN_VERIFICACION":
+    administrador = es_administrador(request.user)
+    autorizado = administrador or (
+        puede_validar(request.user, h)
+        and request.user.has_perm("accounts.evaluar_eficacia")
+    )
+    if not autorizado or (not administrador and h.estado != "EN_VERIFICACION"):
         raise PermissionDenied
     ciclo = h.ciclo_actual
+    if ciclo is None:
+        messages.error(request, "El hallazgo todavía no tiene un plan para evaluar.")
+        return redirect("hallazgo_detalle", pk=h.pk)
+    ultima_evaluacion = ciclo.evaluaciones.first()
     actividades_vigentes = ciclo.acciones.exclude(estado="CANCELADA") if ciclo else None
-    if not ciclo or not actividades_vigentes.exists() or actividades_vigentes.exclude(
-        estado="COMPLETADA", porcentaje_avance=100
-    ).exists():
+    actividades_incompletas = (
+        not actividades_vigentes.exists()
+        or actividades_vigentes.exclude(estado="COMPLETADA", porcentaje_avance=100).exists()
+    )
+    if actividades_incompletas and not (administrador and ultima_evaluacion is not None):
         messages.error(request, "Termine todas las actividades al 100 % antes de pasar a la evaluación de eficacia. Las canceladas no se consideran.")
         return redirect("hallazgo_acciones_seguimiento", pk=h.pk)
-    form = EvaluacionEficaciaForm(request.POST or None, initial={"fecha_evaluacion": timezone.localdate()})
+    inicial = {
+        "fecha_evaluacion": ultima_evaluacion.fecha_evaluacion if ultima_evaluacion else timezone.localdate(),
+        "resultado": ultima_evaluacion.resultado if ultima_evaluacion else None,
+        "comentario": ultima_evaluacion.comentario if ultima_evaluacion else "",
+    }
+    form = EvaluacionEficaciaForm(request.POST or None, initial=inicial)
     if request.method == "POST" and form.is_valid():
         try:
-            EficaciaService.evaluar(usuario=request.user, hallazgo=h, datos=form.cleaned_data)
+            EficaciaService.evaluar(
+                usuario=request.user,
+                hallazgo=h,
+                datos=form.cleaned_data,
+                edicion_administrativa=administrador,
+            )
         except ValidationError as error:
             errores(form, error)
         else:
-            messages.success(request, "La evaluación de eficacia fue guardada correctamente.")
+            messages.success(
+                request,
+                "La evaluación fue corregida con trazabilidad administrativa."
+                if administrador
+                else "La evaluación de eficacia fue guardada correctamente.",
+            )
             return redirect("hallazgo_detalle", pk=h.pk)
     acciones = list(h.ciclo_actual.acciones.exclude(estado="CANCELADA").prefetch_related("eventos"))
     total = len(acciones)
@@ -1121,6 +1209,8 @@ def hallazgo_eficacia(request, pk):
     return render(request, "hallazgos/eficacia.html", {
         "hallazgo": h, "form": form, "timeline": timeline_hallazgo(h), "total": total,
         "completadas": completadas, "abiertas": total - completadas, "eficiencia": eficiencia,
+        "edicion_administrativa": administrador,
+        "ultima_evaluacion": ultima_evaluacion,
     })
 
 

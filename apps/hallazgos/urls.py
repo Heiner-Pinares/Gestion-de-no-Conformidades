@@ -13,6 +13,7 @@ urlpatterns = [
     path("hallazgos/<int:pk>/plantillas/<str:tipo>/", views.hallazgo_plantilla_descargar, name="hallazgo_plantilla_descargar"),
     path("administracion/validaciones/", views.validaciones_admin, name="validaciones_admin"),
     path("hallazgos/<int:pk>/", views.hallazgo_detalle, name="hallazgo_detalle"),
+    path("hallazgos/<int:pk>/etapa/<int:etapa>/", views.hallazgo_etapa_admin, name="hallazgo_etapa_admin"),
     path("hallazgos/<int:pk>/editar/", views.hallazgo_editar, name="hallazgo_editar"),
     path("hallazgos/eliminar-todos/", views.hallazgos_eliminar_todos, name="hallazgos_eliminar_todos"),
     path("hallazgos/eliminar-seleccionados/", views.hallazgos_eliminar_varios, name="hallazgos_eliminar_varios"),
