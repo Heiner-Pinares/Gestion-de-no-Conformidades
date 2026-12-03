@@ -29,6 +29,12 @@ class AccesoView(LoginView):
         self.request.session.set_expiry(60 * 60 * 24 * 14 if form.cleaned_data.get("recordarme") else 0)
         return response
 
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["ldap_enabled"] = settings.LDAP_ENABLED
+        contexto["microsoft_enabled"] = settings.MICROSOFT_SSO_ENABLED
+        return contexto
+
 
 def _microsoft_redirect_uri(request):
     configured = settings.MICROSOFT_REDIRECT_URI.strip()
@@ -39,6 +45,9 @@ def _microsoft_redirect_uri(request):
 def microsoft_start(request):
     if request.user.is_authenticated:
         return redirect(settings.LOGIN_REDIRECT_URL)
+    if settings.LDAP_ENABLED:
+        messages.error(request, "El acceso corporativo habilitado para este portal es Active Directory.")
+        return redirect("login")
     next_url = request.GET.get("next", "")
     if url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
         request.session["microsoft_next"] = next_url
@@ -54,6 +63,11 @@ def microsoft_start(request):
 
 @require_GET
 def microsoft_callback(request):
+    if settings.LDAP_ENABLED:
+        request.session.pop("microsoft_oauth", None)
+        request.session.pop("microsoft_next", None)
+        messages.error(request, "El acceso corporativo habilitado para este portal es Active Directory.")
+        return redirect("login")
     oauth = request.session.pop("microsoft_oauth", {})
     expected_state = oauth.get("state", "")
     received_state = request.GET.get("state", "")
@@ -76,7 +90,9 @@ def microsoft_callback(request):
         messages.error(request, "No se pudo iniciar sesión con Microsoft. Contacta al administrador.")
         return redirect("login")
 
-    auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    # El backend debe pertenecer a AUTHENTICATION_BACKENDS para que Django
+    # pueda reconstruir el usuario en las solicitudes posteriores.
+    auth_login(request, user, backend="apps.accounts.domain_auth.PortalLocalBackend")
     request.session.set_expiry(0)
     destination = request.session.pop("microsoft_next", "")
     if destination and url_has_allowed_host_and_scheme(destination, allowed_hosts={request.get_host()}):

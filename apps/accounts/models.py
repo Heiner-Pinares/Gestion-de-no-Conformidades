@@ -42,6 +42,13 @@ class Usuario(AbstractUser):
     def __str__(self):
         return self.get_full_name() or self.username
 
+    @property
+    def codigo_directorio(self):
+        partes = str(self.corporate_identifier or "").split(":")
+        if len(partes) == 3 and partes[0].casefold() == "ldap":
+            return partes[2].upper()
+        return ""
+
     def save(self, *args, **kwargs):
         self.corporate_identifier = self.corporate_identifier or None
         self.roles = sorted(set(self.roles or []))

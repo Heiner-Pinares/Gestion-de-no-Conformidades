@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models.functions import Lower
 
 from apps.accounts.models import Usuario
+from apps.accounts.domain_auth import CODIGO_DOMINIO_RE, identidad_directorio, normalizar_codigo
 
 
 NAMESPACE = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -117,6 +118,10 @@ def preparar_filas(ruta):
         faltantes = [clave for clave in ("codigo", "email", "nombre", "area") if not datos[clave]]
         if faltantes:
             raise CommandError(f"Fila {numero}: faltan {', '.join(faltantes)}.")
+        if not CODIGO_DOMINIO_RE.fullmatch(normalizar_codigo(datos["codigo"])):
+            raise CommandError(
+                f"Fila {numero}: Cod. Comunicación debe tener formato C12345 o E12345."
+            )
         datos["fila"] = numero
         resultado.append(datos)
     if not resultado:
@@ -312,6 +317,11 @@ class Command(BaseCommand):
                     usuario.password = claves_preparadas[perfil["fila"]]
                     claves += 1
                 usuario.username = perfil["username"]
+                # El código C/E queda asociado al mismo ID interno. Esto
+                # permite activar LDAP después sin separar sus hallazgos.
+                usuario.corporate_identifier = identidad_directorio(
+                    normalizar_codigo(perfil["codigo"])
+                )
                 # Esta importación define cuentas operativas. El rol queda
                 # exactamente como USUARIO incluso si la cuenta ya existía.
                 usuario.roles = ["USUARIO"]

@@ -7,6 +7,9 @@ class AccountsConfig(AppConfig):
     name = "apps.accounts"
 
     def ready(self):
+        # Registra comprobaciones de dependencias y configuración LDAP.
+        from . import checks  # noqa: F401
+
         from django.db.migrations.recorder import MigrationRecorder
         # La tabla de sesiones también sigue la nomenclatura oficial del portal.
         from django.contrib.sessions.models import Session

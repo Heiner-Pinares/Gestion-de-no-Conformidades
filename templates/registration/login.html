@@ -28,23 +28,31 @@
     <h1>Inicia sesión</h1>
     <div class="hint">Accede al Portal Claro – Gestión de No Conformidades.</div>
 
-    <a class="btn microsoft-login" href="{% url 'microsoft_start' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
+    {% if microsoft_enabled and not ldap_enabled %}<a class="btn microsoft-login" href="{% url 'microsoft_start' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
       <span class="microsoft-mark" aria-hidden="true">
         <i></i><i></i><i></i><i></i>
       </span>
       Ingresar con Microsoft
     </a>
     <p class="microsoft-help">Usa tu cuenta corporativa. El portal sincronizará tu nombre, correo, puesto y área.</p>
-    <div class="login-divider"><span>o ingresa con tu cuenta local</span></div>
+    <div class="login-divider"><span>o ingresa con tu cuenta local</span></div>{% endif %}
+
+    {% if ldap_enabled %}<div class="alert info" role="status">Ingresa con tu código C/E y la misma contraseña de Windows. El portal conservará tus hallazgos, roles y responsabilidades existentes.</div>{% endif %}
 
     <form method="post">
       {% csrf_token %}
       {% if form.errors %}
-        <div class="alert error" role="alert">No se pudo iniciar sesión. Revisa tus credenciales e inténtalo nuevamente.</div>
+        <div class="alert error" role="alert">
+          {% if form.non_field_errors %}
+            {% for error in form.non_field_errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+          {% else %}
+            No se pudo iniciar sesión. Revisa tus credenciales e inténtalo nuevamente.
+          {% endif %}
+        </div>
       {% endif %}
       <div class="field">
         <label for="id_username">Usuario de acceso</label>
-        <input id="id_username" name="username" class="input" autocomplete="username" autofocus required value="{{ form.username.value|default:'' }}" placeholder="Ej. usuario.demo">
+        <input id="id_username" name="username" class="input" autocomplete="username" autofocus required value="{{ form.username.value|default:'' }}" placeholder="{% if ldap_enabled %}Ej. C12345{% else %}Ej. usuario.demo{% endif %}">
       </div>
       <div class="field">
         <label for="id_password">Contraseña</label>
@@ -53,7 +61,7 @@
       <input type="hidden" name="next" value="{{ next }}">
       <div class="login-options">
         <label><input type="checkbox" name="recordarme"> Recordarme</label>
-        <a href="{% url 'ayuda' %}#acceso">¿Olvidaste tu contraseña?</a>
+        <a href="{% url 'ayuda' %}#acceso">{% if ldap_enabled %}¿Problemas con tu clave de Windows?{% else %}¿Olvidaste tu contraseña?{% endif %}</a>
       </div>
       <button class="btn primary" style="width:100%" type="submit">Iniciar sesión →</button>
     </form>

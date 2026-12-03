@@ -162,6 +162,96 @@ Equivale a:
 
 Primero valida Oracle y Django, luego ejecuta `collectstatic` y finalmente inicia Waitress. En Windows los estáticos se guardan, por defecto, en `%LOCALAPPDATA%\PortalNC\staticfiles` de la cuenta que inicia el proceso. Esto evita que una instalación realizada por un administrador deje `staticfiles.json` bloqueado para la cuenta de servicio. La ruta puede fijarse con `STATIC_ROOT`, pero esa cuenta debe tener permisos de modificación sobre toda la carpeta. Si la configuración, permisos o esquema no coinciden, el proceso termina antes de abrir el puerto. Para producción, ejecute este comando con una cuenta de servicio y publique HTTPS mediante el proxy inverso aprobado (por ejemplo IIS ARR).
 
+### 7.1 Activar Active Directory sin perder los hallazgos existentes
+
+La integración usa el mismo LDAP/NTLM del portal 4DX. No agrega columnas a
+Oracle: guarda la identidad `ldap:CLARO:C12345` en
+`tbl_usuario_nc.corporate_identifier`, campo que ya existe. Tampoco crea una
+segunda cuenta. La vinculación actualiza el usuario existente y conserva su
+`id`; por eso se mantienen sus hallazgos registrados/asignados, compromisos,
+roles, proceso, jefatura y auditoría.
+
+No cambie `LDAP_ENABLED=False` hasta terminar estos pasos:
+
+1. Desde **Catálogos → Respaldo completo**, descargue un respaldo íntegro y
+   guárdelo fuera del servidor.
+2. Actualice dependencias con el instalador idempotente:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\instalar_windows_oracle.ps1"
+```
+
+3. Use el XLSX oficial de usuarios que contiene `Cod. Comunicación`, `Correo
+   electrónico`, `Nombre completo` y `Área`. Primero haga una validación sin
+   cambios:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py vincular_usuarios_directorio "D:\Ruta\usuarios_operaciones.xlsx" --dry-run
+```
+
+El comando es todo-o-nada. Si falta un correo, hay dos cuentas con el mismo
+correo, se repite un código C/E o el código ya pertenece a otra persona, no
+modifica ninguna fila. Corrija todas las observaciones hasta obtener
+`Validación correcta`.
+
+4. Pruebe red, credenciales y lectura del directorio con un usuario piloto. La
+   contraseña se solicita oculta, no se guarda y la prueba no vincula cuentas:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py probar_directorio --codigo C12345
+```
+
+5. Aplique la vinculación indicando un administrador responsable. El cierre de
+   sesiones obliga a que todos ingresen nuevamente después del cambio:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py vincular_usuarios_directorio "D:\Ruta\usuarios_operaciones.xlsx" --ejecutado-por superusuario --cerrar-sesiones
+```
+
+6. Compruebe en **Usuarios** que cada persona muestre su código C/E. Revise una
+   muestra de hallazgos de varios usuarios y confirme que los responsables y
+   registros siguen iguales.
+7. Configure `.env`. Mantenga cerradas la autocreación y la contraseña local
+   paralela:
+
+```dotenv
+LDAP_ENABLED=True
+LDAP_HOST=claro.pe
+LDAP_DOMINIO_NETBIOS=CLARO
+LDAP_BASE_DN=dc=claro,dc=pe
+LDAP_MODO=plano
+LDAP_CA_CERT=
+LDAP_TIMEOUT_CONEXION=5
+LDAP_TIMEOUT_RESPUESTA=10
+DOMINIOS_CORREO_CLARO=claro.com.pe
+LDAP_AUTO_CREATE_USERS=False
+LDAP_ALLOW_LOCAL_ACCOUNTS=False
+MICROSOFT_SSO_ENABLED=False
+```
+
+`LDAP_MODO=plano` conserva la compatibilidad comprobada en 4DX. Para el cierre
+de auditoría solicite a Infraestructura LDAPS o StartTLS y el certificado raíz;
+entonces use `LDAP_MODO=ldaps` o `LDAP_MODO=starttls` y configure
+`LDAP_CA_CERT`. El portal valida el certificado y se niega a iniciar si el
+archivo no existe. Nunca use certificados sin validar.
+
+8. Valide y reinicie:
+
+```powershell
+.\.venv\Scripts\python.exe run.py check
+.\scripts\portal.cmd restart
+.\scripts\portal.cmd status
+```
+
+9. Ingrese con el usuario piloto usando su código C/E y contraseña de Windows.
+   Compruebe que ve sus hallazgos anteriores y puede realizar las mismas
+   operaciones. Solo después comunique el cambio a todos los usuarios.
+
+Si necesita retroceder antes de abrir el acceso general, establezca
+`LDAP_ENABLED=False`, reinicie y restaure el respaldo únicamente si se detectó
+una vinculación incorrecta. No borre usuarios ni cambie sus IDs. Cada
+vinculación queda registrada en `tbl_auditoria_administracion_nc`.
+
 ## 8. Publicar e iniciar automáticamente sin instalar otro programa
 
 Windows Server ya incluye PowerShell, Firewall y el Programador de tareas. El

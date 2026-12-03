@@ -6,11 +6,18 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from django.core.management import call_command
+from django.contrib.auth import authenticate
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Usuario
+from .domain_auth import (
+    DominioNoDisponible,
+    ResultadoDominio,
+    VinculacionDirectorioError,
+    identidad_directorio,
+)
 
 
 MICROSOFT_SETTINGS = {
@@ -232,6 +239,284 @@ class ImportarUsuariosOperacionesTests(TestCase):
         self.assertEqual(primero.direccion, "Operaciones Comerciales")
         self.assertEqual(primero.jefe, jefa)
         self.assertEqual(jefa.cargo, "Jefe")
+
+
+DIRECTORY_SETTINGS = {
+    "LDAP_ENABLED": True,
+    "LDAP_DOMINIO_NETBIOS": "CLARO",
+    "LDAP_AUTO_CREATE_USERS": False,
+    "LDAP_ALLOW_LOCAL_ACCOUNTS": False,
+    "DOMINIOS_CORREO_CLARO": {"claro.com.pe"},
+}
+
+
+@override_settings(**DIRECTORY_SETTINGS)
+class ActiveDirectoryLoginTests(TestCase):
+    def setUp(self):
+        self.jefe = Usuario.objects.create_user(
+            username="jefa.portal",
+            email="jefa@claro.com.pe",
+            password="Clave-local-jefa-2026!",
+        )
+        self.usuario = Usuario.objects.create_user(
+            username="christian.portal",
+            email="christian@claro.com.pe",
+            password="Clave-local-anterior-2026!",
+            first_name="Nombre anterior",
+            roles=["USUARIO", "VALIDADOR"],
+            area="Facturación",
+            gerencia="Operaciones",
+            direccion="Operaciones Comerciales",
+            cargo="Analista",
+            jefe=self.jefe,
+        )
+
+    @staticmethod
+    def resultado(correo="christian@claro.com.pe"):
+        return ResultadoDominio(
+            True,
+            "OK",
+            nombres="Christhian",
+            apellidos="De Paul",
+            correo=correo,
+        )
+
+    @patch("apps.accounts.domain_auth.validador_dominio")
+    def test_vincula_el_mismo_usuario_y_conserva_datos_de_negocio(self, validador):
+        from apps.catalogos.models import Proceso, TipoRegistro
+        from apps.hallazgos.models import Hallazgo
+
+        tipo = TipoRegistro.objects.create(codigo="NOC", nombre="No conforme")
+        proceso = Proceso.objects.create(nombre="Facturación")
+        hallazgo = Hallazgo.objects.create(
+            codigo="SAC-NOC-2026-0001",
+            titulo="Hallazgo existente",
+            tipo_registro=tipo,
+            proceso=proceso,
+            responsable=self.usuario,
+            registrado_por=self.usuario,
+            updated_by=self.usuario,
+        )
+        id_original = self.usuario.pk
+        validador.return_value.validar.return_value = self.resultado()
+
+        autenticado = authenticate(username="C27826", password="Clave-AD")
+
+        self.assertEqual(autenticado.pk, id_original)
+        self.assertEqual(Usuario.objects.count(), 2)
+        self.usuario.refresh_from_db()
+        hallazgo.refresh_from_db()
+        self.assertEqual(hallazgo.responsable_id, id_original)
+        self.assertEqual(hallazgo.registrado_por_id, id_original)
+        self.assertEqual(self.usuario.corporate_identifier, "ldap:CLARO:C27826")
+        self.assertEqual(self.usuario.roles, ["USUARIO", "VALIDADOR"])
+        self.assertEqual(self.usuario.area, "Facturación")
+        self.assertEqual(self.usuario.gerencia, "Operaciones")
+        self.assertEqual(self.usuario.direccion, "Operaciones Comerciales")
+        self.assertEqual(self.usuario.cargo, "Analista")
+        self.assertEqual(self.usuario.jefe_id, self.jefe.pk)
+        self.assertFalse(self.usuario.has_usable_password())
+        self.assertEqual(self.usuario.get_full_name(), "Christhian De Paul")
+        validador.return_value.validar.assert_called_once_with("C27826", "Clave-AD")
+
+    @patch("apps.accounts.domain_auth.validador_dominio")
+    def test_usuario_vinculado_no_puede_eludir_ad_con_su_clave_local(self, validador):
+        self.usuario.corporate_identifier = identidad_directorio("C27826")
+        self.usuario.save(update_fields=["corporate_identifier"])
+        validador.return_value.validar.return_value = ResultadoDominio(False, "CREDENCIALES")
+
+        autenticado = authenticate(
+            username=self.usuario.username,
+            password="Clave-local-anterior-2026!",
+        )
+
+        self.assertIsNone(autenticado)
+        validador.return_value.validar.assert_called_once()
+
+    @patch("apps.accounts.domain_auth.validador_dominio")
+    def test_codigo_de_dominio_nunca_cae_al_backend_local(self, validador):
+        Usuario.objects.create_user(username="C27826", password="Clave-local-2026!")
+        validador.return_value.validar.return_value = ResultadoDominio(False, "CREDENCIALES")
+
+        self.assertIsNone(authenticate(username="C27826", password="Clave-local-2026!"))
+
+    def test_cuenta_local_no_vinculada_no_es_un_bypass_por_defecto(self):
+        local = Usuario.objects.create_user(
+            username="cuenta.local",
+            email="cuenta.local@proveedor.net",
+            password="Clave-local-2026!",
+        )
+
+        self.assertIsNone(
+            authenticate(username=local.username, password="Clave-local-2026!")
+        )
+
+    @override_settings(LDAP_ALLOW_LOCAL_ACCOUNTS=True)
+    def test_cuenta_local_solo_funciona_si_se_habilita_expresamente(self):
+        local = Usuario.objects.create_user(
+            username="cuenta.contingencia",
+            email="cuenta@proveedor.net",
+            password="Clave-contingencia-2026!",
+        )
+
+        autenticado = authenticate(
+            username=local.username,
+            password="Clave-contingencia-2026!",
+        )
+
+        self.assertEqual(autenticado.pk, local.pk)
+
+    def test_sesion_local_anterior_se_invalida_al_activar_ad(self):
+        self.client.force_login(
+            self.usuario,
+            backend="apps.accounts.domain_auth.PortalLocalBackend",
+        )
+
+        response = self.client.get(reverse("inicio"))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('inicio')}",
+        )
+
+    @override_settings(MICROSOFT_SSO_ENABLED=True)
+    def test_ruta_microsoft_no_permite_eludir_ad(self):
+        response = self.client.get(reverse("microsoft_start"))
+
+        self.assertRedirects(response, reverse("login"))
+        self.assertNotIn("microsoft_oauth", self.client.session)
+
+    @patch("apps.accounts.domain_auth.validador_dominio")
+    def test_correo_duplicado_bloquea_vinculacion_ambigua(self, validador):
+        Usuario.objects.create_user(
+            username="christian.duplicado",
+            email=self.usuario.email,
+            password="Otra-clave-local-2026!",
+        )
+        validador.return_value.validar.return_value = self.resultado()
+
+        with self.assertRaises(VinculacionDirectorioError):
+            authenticate(username="C27826", password="Clave-AD")
+
+        self.assertFalse(
+            Usuario.objects.filter(corporate_identifier="ldap:CLARO:C27826").exists()
+        )
+
+    @patch("apps.accounts.domain_auth.validador_dominio")
+    def test_cuenta_de_ad_no_preparada_no_se_crea_automaticamente(self, validador):
+        validador.return_value.validar.return_value = self.resultado("nuevo@claro.com.pe")
+
+        with self.assertRaises(VinculacionDirectorioError):
+            authenticate(username="C99999", password="Clave-AD")
+
+        self.assertFalse(Usuario.objects.filter(username="C99999").exists())
+
+    @override_settings(LDAP_AUTO_CREATE_USERS=True)
+    @patch("apps.accounts.domain_auth.validador_dominio")
+    def test_autocreacion_solo_ocurre_si_se_habilita_expresamente(self, validador):
+        validador.return_value.validar.return_value = self.resultado("nuevo@claro.com.pe")
+
+        usuario = authenticate(username="C99999", password="Clave-AD")
+
+        self.assertEqual(usuario.username, "C99999")
+        self.assertEqual(usuario.roles, ["USUARIO"])
+        self.assertFalse(usuario.has_usable_password())
+
+    @patch("apps.accounts.domain_auth.validador_dominio")
+    def test_login_muestra_error_controlado_si_ad_no_responde(self, validador):
+        validador.return_value.validar.side_effect = DominioNoDisponible("timeout")
+
+        response = self.client.post(
+            reverse("login"),
+            {"username": "C27826", "password": "Clave-AD"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No pudimos validar tu contraseña de dominio")
+        self.assertNotContains(response, "Traceback")
+
+
+class VincularUsuariosDirectorioTests(TestCase):
+    crear_xlsx = staticmethod(ImportarUsuariosOperacionesTests.crear_xlsx)
+
+    def setUp(self):
+        self.admin = Usuario.objects.create_superuser(
+            username="admin.directorio",
+            email="admin@claro.com.pe",
+            password="Clave-admin-2026!",
+        )
+        self.usuarios = [
+            Usuario.objects.create_user(
+                username="carlos.uno",
+                email="carlos1@claro.com.pe",
+                password="Clave-local-1-2026!",
+                roles=["USUARIO"],
+                area="Facturación",
+            ),
+            Usuario.objects.create_user(
+                username="carlos.dos",
+                email="carlos2@claro.com.pe",
+                password="Clave-local-2-2026!",
+                roles=["VALIDADOR"],
+            ),
+            Usuario.objects.create_user(
+                username="maria.gomez",
+                email="maria.gomez@claro.com.pe",
+                password="Clave-local-3-2026!",
+                roles=["ADMINISTRADOR"],
+            ),
+        ]
+
+    def test_dry_run_no_modifica_y_aplicacion_conserva_ids_roles_y_perfiles(self):
+        instantanea = {
+            usuario.pk: (list(usuario.roles), usuario.area, usuario.username)
+            for usuario in self.usuarios
+        }
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "usuarios.xlsx"
+            self.crear_xlsx(ruta)
+            salida = StringIO()
+            call_command("vincular_usuarios_directorio", ruta, dry_run=True, stdout=salida)
+            self.assertIn("No se modificó la base de datos", salida.getvalue())
+            self.assertFalse(
+                Usuario.objects.filter(corporate_identifier__startswith="ldap:").exists()
+            )
+
+            call_command(
+                "vincular_usuarios_directorio",
+                ruta,
+                ejecutado_por=self.admin.username,
+                stdout=StringIO(),
+            )
+
+        for usuario in self.usuarios:
+            usuario.refresh_from_db()
+            roles, area, username = instantanea[usuario.pk]
+            self.assertEqual(usuario.roles, roles)
+            self.assertEqual(usuario.area, area)
+            self.assertEqual(usuario.username, username)
+            self.assertTrue(usuario.corporate_identifier.startswith("ldap:CLARO:C"))
+
+
+class ProbarDirectorioCommandTests(TestCase):
+    @patch("apps.accounts.management.commands.probar_directorio.getpass")
+    @patch("apps.accounts.management.commands.probar_directorio.validador_dominio")
+    def test_prueba_credencial_sin_crear_ni_modificar_usuarios(self, validador, getpass):
+        getpass.return_value = "Clave-AD"
+        validador.return_value.validar.return_value = ResultadoDominio(
+            True,
+            "OK",
+            nombres="Usuario",
+            apellidos="Piloto",
+            correo="piloto@claro.com.pe",
+        )
+        salida = StringIO()
+
+        call_command("probar_directorio", codigo="C27826", stdout=salida)
+
+        self.assertIn("No se modificó la base de datos", salida.getvalue())
+        self.assertFalse(Usuario.objects.exists())
+        validador.return_value.validar.assert_called_once_with("C27826", "Clave-AD")
 
 
 class RelationalSyncFallbackTests(TestCase):

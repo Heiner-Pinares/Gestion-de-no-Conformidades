@@ -143,6 +143,10 @@ elif DB_ENGINE == "oracle":
 else:
     raise ImproperlyConfigured("DB_ENGINE debe ser postgresql u oracle.")
 AUTH_USER_MODEL = "accounts.Usuario"
+AUTHENTICATION_BACKENDS = [
+    "apps.accounts.domain_auth.ClaroDirectoryBackend",
+    "apps.accounts.domain_auth.PortalLocalBackend",
+]
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},
@@ -241,6 +245,30 @@ MICROSOFT_CLIENT_SECRET = secreto(
     default="",
 )
 MICROSOFT_REDIRECT_URI = env("MICROSOFT_REDIRECT_URI", default="")
+
+# Active Directory de Claro. Al habilitarlo, una identidad se vincula con el
+# mismo Usuario.pk existente; así no cambia la propiedad de ningún hallazgo.
+LDAP_ENABLED = env.bool("LDAP_ENABLED", default=False)
+DOMINIOS_CORREO_CLARO = {
+    dominio.strip().casefold()
+    for dominio in env.list("DOMINIOS_CORREO_CLARO", default=["claro.com.pe"])
+    if dominio.strip()
+}
+LDAP_HOST = env("LDAP_HOST", default="claro.pe").strip()
+LDAP_DOMINIO_NETBIOS = env("LDAP_DOMINIO_NETBIOS", default="CLARO").strip()
+LDAP_BASE_DN = env("LDAP_BASE_DN", default="dc=claro,dc=pe").strip()
+LDAP_MODO = env("LDAP_MODO", default="plano").strip().lower()
+if LDAP_MODO not in {"plano", "starttls", "ldaps"}:
+    raise ImproperlyConfigured("LDAP_MODO debe ser plano, starttls o ldaps.")
+LDAP_CA_CERT = env("LDAP_CA_CERT", default="").strip()
+LDAP_TIMEOUT_CONEXION = env.int("LDAP_TIMEOUT_CONEXION", default=5)
+LDAP_TIMEOUT_RESPUESTA = env.int("LDAP_TIMEOUT_RESPUESTA", default=10)
+# Cerrado por defecto: solo ingresan cuentas previamente creadas o vinculadas
+# por correo/código. Durante la preparación LDAP debe permanecer desactivado;
+# una vez activo no se deja una contraseña local paralela salvo aprobación
+# explícita mediante LDAP_ALLOW_LOCAL_ACCOUNTS.
+LDAP_AUTO_CREATE_USERS = env.bool("LDAP_AUTO_CREATE_USERS", default=False)
+LDAP_ALLOW_LOCAL_ACCOUNTS = env.bool("LDAP_ALLOW_LOCAL_ACCOUNTS", default=False)
 
 # Entrega corporativa de correos mediante sendmail en un servidor SSH.
 # Los destinatarios se toman de Usuario.email y Usuario.jefe, no del POST.

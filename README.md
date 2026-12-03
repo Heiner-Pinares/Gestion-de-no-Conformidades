@@ -61,6 +61,20 @@ Para desarrollo, `DEBUG=True` y `ENABLE_DEMO_DATA=True` permiten `python manage.
 
 ## Roles y acceso
 
+### Ingreso con Active Directory de Claro
+
+El portal admite el mismo esquema LDAP/NTLM usado por 4DX: código C/E y
+contraseña de Windows. La contraseña se valida directamente en Active
+Directory y nunca se almacena. Antes de activarlo, un comando de vinculación
+todo-o-nada relaciona cada código con el usuario ya existente por correo. Se
+conserva el mismo `Usuario.id`, por lo que no cambian sus hallazgos,
+compromisos, roles, jefatura ni permisos. Las coincidencias ambiguas se
+bloquean y no crean cuentas duplicadas.
+
+La autocreación y el acceso local paralelo permanecen desactivados por defecto.
+El procedimiento de respaldo, prueba piloto, vinculación y reversa está en
+[Despliegue Windows con Oracle](docs/DESPLIEGUE_WINDOWS_ORACLE.md#71-activar-active-directory-sin-perder-los-hallazgos-existentes).
+
 ### Ingreso con cuenta corporativa Microsoft
 
 El login permite continuar con Microsoft Entra ID mediante OAuth 2.0 y el flujo de código de autorización con PKCE. En cada ingreso se sincronizan desde Microsoft Graph el nombre, apellidos, correo, puesto y área/departamento. El encabezado muestra el puesto y el área cuando están disponibles. Los tokens de Microsoft no se guardan en la base ni en la sesión; el portal conserva únicamente el identificador corporativo y los datos de perfil.
@@ -147,7 +161,7 @@ La suite utiliza PostgreSQL real y crea/destruye su base de pruebas. La cuenta u
 
 Revisar `docs/ASSUMPTIONS.md`. Faltan DOC-CAT-001 y la definición oficial de comunicación; aprobar matriz, alcance de roles, correlativo, NA, escalamiento de no críticas tras no eficacia y cancelación de acciones. El sistema no cambia automáticamente la criticidad en una reapertura.
 
-La integración de Microsoft Entra ID está implementada, pero requiere registrar la aplicación y cargar las credenciales del tenant de la organización. LDAP, Remedy/Helix, correo, antivirus de archivos, límites de intentos del login local, backup/restauración y despliegue HTTPS requieren diseño/configuración operacional. El cambio a producción requiere DEBUG=False, dominio autorizado, secretos nuevos, HTTPS, servidor WSGI/ASGI y entrega de estáticos con collectstatic; nunca publicar MEDIA_ROOT directamente. La versión entregada es local y no constituye una certificación productiva del proceso.
+La integración LDAP con Active Directory está implementada, pero debe habilitarse únicamente después del respaldo, la vinculación completa y la prueba piloto documentada. Microsoft Entra ID también está implementado como alternativa y requiere registrar la aplicación y cargar las credenciales del tenant. Remedy/Helix, antivirus de archivos, límites adicionales de intentos y el proxy HTTPS requieren configuración operacional. El cambio a producción requiere DEBUG=False, dominio autorizado, secretos nuevos, HTTPS, servidor WSGI/ASGI y entrega de estáticos con collectstatic; nunca publique MEDIA_ROOT directamente.
 
 Referencia de soporte del framework: https://www.djangoproject.com/download/ y https://docs.djangoproject.com/en/5.2/ .
 
