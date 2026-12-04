@@ -7,7 +7,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from .forms import BuscarHallazgoForm
 from .registro import COLUMNAS_REGISTRO, RegistroGeneral
-from .selectors import hallazgos_visibles
+from .selectors import filtrar_grupo_estado, hallazgos_visibles
 
 
 def texto_csv(valor):
@@ -29,7 +29,9 @@ def registro_general(request):
         datos = form.cleaned_data
         if datos.get("codigo"):
             hallazgos = hallazgos.filter(Q(codigo__icontains=datos["codigo"]) | Q(titulo__icontains=datos["codigo"]))
-        for campo in ("estado", "tipo_registro", "proceso", "fuente_deteccion"):
+        if datos.get("estado"):
+            hallazgos = filtrar_grupo_estado(hallazgos, datos["estado"])
+        for campo in ("tipo_registro", "proceso", "fuente_deteccion"):
             if datos.get(campo):
                 hallazgos = hallazgos.filter(**{campo: datos[campo]})
         if datos.get("fecha_desde"):

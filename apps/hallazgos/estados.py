@@ -7,3 +7,20 @@ ESTADOS = [
     ("EN_IMPLEMENTACION", "En implementación"), ("EN_VERIFICACION", "En verificación"),
     ("CERRADO", "Cerrado"), ("REABIERTO", "Reabierto"), ("CANCELADO", "Cancelado"),
 ]
+
+# Agrupaciones visibles en el panel y en el filtro de Seguimiento. Son
+# excluyentes para que sus cantidades siempre coincidan con el total.
+GRUPO_EN_PROCESO = "__EN_PROCESO__"
+GRUPO_EN_CALIDAD = "__EN_CALIDAD__"
+GRUPO_CERRADOS = "__CERRADOS__"
+ESTADOS_EN_CALIDAD = {"PENDIENTE_VALIDACION", "EN_VERIFICACION"}
+ESTADOS_FINALIZADOS = {"CERRADO", "CANCELADO"}
+ESTADOS_EN_PROCESO = {
+    codigo for codigo, _ in ESTADOS
+    if codigo not in ESTADOS_EN_CALIDAD | ESTADOS_FINALIZADOS
+}
+GRUPOS_ESTADO = [
+    (GRUPO_EN_PROCESO, "En proceso"),
+    (GRUPO_EN_CALIDAD, "En Calidad"),
+    (GRUPO_CERRADOS, "Cerrados"),
+]

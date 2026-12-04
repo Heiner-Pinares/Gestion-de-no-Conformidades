@@ -30,7 +30,7 @@ from .forms import (
     CargaMasivaHallazgosForm, SolicitudEvaluacionEficaciaForm,
 )
 from .models import Accion, ArchivoEvidencia, Evidencia, Hallazgo, HistorialHallazgo, Notificacion
-from .selectors import acciones_disponibles, hallazgos_visibles, indicadores, timeline_hallazgo
+from .selectors import acciones_disponibles, filtrar_grupo_estado, hallazgos_visibles, indicadores, timeline_hallazgo
 from .services import (
     AccionService, CausaService, CodigoSACService, ComunicacionService,
     CorreoCompromisoError, CorreoCompromisoService, EficaciaService,
@@ -148,7 +148,6 @@ def completar_formulario(request, form, titulo, operacion, hallazgo=None, **cont
 def inicio(request):
     qs = hallazgos_visibles(request.user)
     resumen = indicadores(request.user)
-    resumen["en_proceso"] = qs.exclude(estado__in=["BORRADOR", "PENDIENTE_VALIDACION", "DEVUELTO", "CERRADO", "CANCELADO"]).count()
     plantilla = "administrador/inicio.html" if es_administrador(request.user) else "hallazgos/inicio.html"
     contexto = {"recientes": qs[:8], "resumen": resumen}
     if es_administrador(request.user):
@@ -159,19 +158,19 @@ def inicio(request):
                 "filtro": "",
             },
             {
-                "valor": resumen["pendientes"], "etiqueta": "Pendientes",
-                "detalle": "Requieren atención", "tono": "amber", "icono": "clock",
-                "filtro": BuscarHallazgoForm.ESTADO_PENDIENTES,
+                "valor": resumen["en_proceso"], "etiqueta": "En proceso",
+                "detalle": "Gestión en curso", "tono": "amber", "icono": "clock",
+                "filtro": "__EN_PROCESO__",
             },
             {
-                "valor": resumen["en_analisis"], "etiqueta": "En análisis",
-                "detalle": "Análisis de causa raíz", "tono": "purple", "icono": "settings",
-                "filtro": BuscarHallazgoForm.ESTADO_ANALISIS,
+                "valor": resumen["en_calidad"], "etiqueta": "En Calidad",
+                "detalle": "Validación o evaluación", "tono": "purple", "icono": "settings",
+                "filtro": "__EN_CALIDAD__",
             },
             {
-                "valor": resumen["cerrados"], "etiqueta": "Cerrados",
+                "valor": resumen["finalizados"], "etiqueta": "Cerrados",
                 "detalle": "Gestión finalizada", "tono": "green", "icono": "check",
-                "filtro": "CERRADO",
+                "filtro": "__CERRADOS__",
             },
         ]
         contexto.update(
@@ -302,12 +301,8 @@ def hallazgo_buscar(request):
         if datos.get("codigo"):
             qs = qs.filter(Q(codigo__icontains=datos["codigo"]) | Q(titulo__icontains=datos["codigo"]))
         estado = datos.get("estado")
-        if estado == BuscarHallazgoForm.ESTADO_PENDIENTES:
-            qs = qs.exclude(estado__in=["CERRADO", "CANCELADO"])
-        elif estado == BuscarHallazgoForm.ESTADO_ANALISIS:
-            qs = qs.filter(estado__in=["EN_ANALISIS", "PBI_EN_GESTION"])
-        elif estado:
-            qs = qs.filter(estado=estado)
+        if estado:
+            qs = filtrar_grupo_estado(qs, estado)
         for nombre in ("tipo_registro", "proceso", "fuente_deteccion"):
             if datos.get(nombre):
                 qs = qs.filter(**{nombre: datos[nombre]})

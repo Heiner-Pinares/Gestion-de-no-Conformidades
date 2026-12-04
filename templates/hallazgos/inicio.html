@@ -39,7 +39,7 @@
               <h3>Evaluación de eficacia</h3>
               <p>Revisar los hallazgos enviados a verificación de tus procesos.</p>
             </div>
-            <a class="btn primary" href="{% url 'hallazgo_buscar' %}?estado=EN_VERIFICACION">Ingresar →</a>
+            <a class="btn primary" href="{% url 'hallazgo_buscar' %}?estado=__EN_CALIDAD__">Ingresar →</a>
           </article>
         {% endif %}
 
@@ -68,9 +68,9 @@
           <h3 class="dashboard-panel-heading">Resumen de casos</h3>
           <div class="dashboard-panel-scroll dashboard-summary-scroll" tabindex="0" role="region" aria-label="Resumen de casos">
             <div class="stat"><strong>{{ resumen.total|default:0 }}</strong><div>Registros</div></div>
-            <div class="stat"><strong style="color:var(--red)">{{ resumen.pendientes|default:0 }}</strong><div>Pendientes</div></div>
-            <div class="stat"><strong>{{ resumen.en_proceso|default:0 }}</strong><div>En proceso</div></div>
-            <div class="stat"><strong style="color:#16853a">{{ resumen.cerrados|default:0 }}</strong><div>Cerrados</div></div>
+            <div class="stat"><strong style="color:var(--red)">{{ resumen.en_proceso|default:0 }}</strong><div>En proceso</div></div>
+            <div class="stat"><strong>{{ resumen.en_calidad|default:0 }}</strong><div>En Calidad</div></div>
+            <div class="stat"><strong style="color:#16853a">{{ resumen.finalizados|default:0 }}</strong><div>Cerrados</div></div>
           </div>
         </section>
       </div>

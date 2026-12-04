@@ -8,6 +8,14 @@ from apps.accounts.permissions import (
     puede_validar,
 )
 from apps.catalogos.models import ProcesoValidador
+from .estados import (
+    ESTADOS_EN_CALIDAD,
+    ESTADOS_EN_PROCESO,
+    ESTADOS_FINALIZADOS,
+    GRUPO_CERRADOS,
+    GRUPO_EN_CALIDAD,
+    GRUPO_EN_PROCESO,
+)
 from .models import EvaluacionEficacia, Hallazgo
 from .services.workflow import TRANSICIONES
 
@@ -32,6 +40,17 @@ def hallazgos_visibles(usuario):
     # que la consulta exterior recupere el registro completo.
     ids_visibles = consulta.filter(alcance).order_by().values("pk").distinct()
     return consulta.filter(pk__in=ids_visibles)
+
+
+def filtrar_grupo_estado(consulta, grupo):
+    """Aplica las tres categorías excluyentes usadas por panel y Seguimiento."""
+    if grupo == GRUPO_EN_PROCESO:
+        return consulta.filter(estado__in=ESTADOS_EN_PROCESO)
+    if grupo == GRUPO_EN_CALIDAD:
+        return consulta.filter(estado__in=ESTADOS_EN_CALIDAD)
+    if grupo == GRUPO_CERRADOS:
+        return consulta.filter(estado__in=ESTADOS_FINALIZADOS)
+    return consulta
 
 
 def acciones_disponibles(usuario, hallazgo):
@@ -137,6 +156,9 @@ def indicadores(usuario):
         vencidos=Count("pk", filter=Q(fecha_solucion__lt=hoy) & ~Q(estado__in=["CERRADO", "CANCELADO"]), distinct=True),
         devueltos=Count("pk", filter=Q(estado="DEVUELTO"), distinct=True),
         validados=Count("pk", filter=Q(estado="VALIDADO"), distinct=True),
+        en_proceso=Count("pk", filter=Q(estado__in=ESTADOS_EN_PROCESO), distinct=True),
+        en_calidad=Count("pk", filter=Q(estado__in=ESTADOS_EN_CALIDAD), distinct=True),
+        finalizados=Count("pk", filter=Q(estado__in=ESTADOS_FINALIZADOS), distinct=True),
     )
     evaluaciones = EvaluacionEficacia.objects.filter(ciclo__hallazgo__in=consulta.values("pk"))
     total = evaluaciones.count()

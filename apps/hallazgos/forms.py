@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from apps.catalogos.models import ConfiguracionImpacto, ConfiguracionUrgencia, FuenteDeteccion, MatrizPrioridad, PreguntaCausa, Proceso, TipoRegistro, Urgencia
 from apps.catalogos.services import actividades_para, catalogo_identificacion
-from .estados import ESTADOS
+from .estados import GRUPOS_ESTADO
 from .models import Accion, CicloTratamiento, ComunicacionHallazgo, EvaluacionEficacia, Hallazgo, PBI, SI_NO_NA
 from .services.evidencia import validar_archivo
 from .services.hallazgo import CAMPOS_HALLAZGO
@@ -792,15 +792,12 @@ class EvidenciaPlanForm(EstiloForm, forms.Form):
 
 
 class BuscarHallazgoForm(EstiloForm, forms.Form):
-    ESTADO_PENDIENTES = "__PENDIENTES__"
-    ESTADO_ANALISIS = "__ANALISIS__"
-    FILTROS_RESUMEN = (
-        (ESTADO_PENDIENTES, "Pendientes (requieren atención)"),
-        (ESTADO_ANALISIS, "En análisis (incluye gestión PBI)"),
-    )
-
     codigo = forms.CharField(label="Código o título", required=False)
-    estado = forms.ChoiceField(choices=[("", "Todos")] + ESTADOS, required=False)
+    estado = forms.ChoiceField(
+        label="Estado del hallazgo",
+        choices=[("", "Todos"), *GRUPOS_ESTADO],
+        required=False,
+    )
     tipo_registro = forms.ModelChoiceField(label="Tipo", queryset=TipoRegistro.objects.all(), required=False)
     proceso = forms.ModelChoiceField(queryset=Proceso.objects.all(), required=False)
     fuente_deteccion = forms.ModelChoiceField(
@@ -813,20 +810,6 @@ class BuscarHallazgoForm(EstiloForm, forms.Form):
 
     def __init__(self, *args, estados_disponibles=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if estados_disponibles is not None:
-            disponibles = {str(estado) for estado in estados_disponibles}
-            solicitado = self.data.get("estado") if self.is_bound else self.initial.get("estado")
-            if solicitado in dict(ESTADOS):
-                disponibles.add(solicitado)
-            self.fields["estado"].choices = [
-                ("", "Todos"),
-                *self.FILTROS_RESUMEN,
-                *[
-                    (codigo, etiqueta)
-                    for codigo, etiqueta in ESTADOS
-                    if codigo in disponibles
-                ],
-            ]
         self.estilizar()
 
     def clean(self):

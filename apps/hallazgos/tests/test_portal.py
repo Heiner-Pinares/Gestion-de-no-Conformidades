@@ -1364,57 +1364,69 @@ class Recorridos(TestCase):
         self.assertContains(respuesta, '<div class="user-role">Facturación</div>', html=True)
         self.assertNotContains(respuesta, '<div class="user-role">USUARIO</div>', html=True)
 
-    def test_panel_administrativo_cuenta_como_pendientes_todos_los_hallazgos_abiertos(self):
+    def test_panel_y_filtro_agrupan_estados_sin_duplicar_hallazgos(self):
         borrador = self.crear(titulo='Pendiente en identificación')
         analisis = self.crear(titulo='Pendiente en análisis')
         pbi = self.crear(titulo='Pendiente en gestión PBI')
+        validacion = self.crear(titulo='Pendiente de validación por Calidad')
+        eficacia = self.crear(titulo='Evaluación de eficacia por Calidad')
         cerrado = self.crear(titulo='Hallazgo cerrado')
+        cancelado = self.crear(titulo='Hallazgo cancelado')
         Hallazgo.objects.filter(pk=analisis.pk).update(estado='EN_ANALISIS')
         Hallazgo.objects.filter(pk=pbi.pk).update(estado='PBI_EN_GESTION')
+        Hallazgo.objects.filter(pk=validacion.pk).update(estado='PENDIENTE_VALIDACION')
+        Hallazgo.objects.filter(pk=eficacia.pk).update(estado='EN_VERIFICACION')
         Hallazgo.objects.filter(pk=cerrado.pk).update(estado='CERRADO')
+        Hallazgo.objects.filter(pk=cancelado.pk).update(estado='CANCELADO')
 
         self.client.force_login(self.admin)
         respuesta = self.client.get(reverse('inicio'))
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(respuesta.context['resumen']['total'], 4)
-        self.assertEqual(respuesta.context['resumen']['pendientes'], 3)
-        self.assertEqual(respuesta.context['resumen']['pendientes_validacion'], 0)
+        self.assertEqual(respuesta.context['resumen']['total'], 7)
+        self.assertEqual(respuesta.context['resumen']['en_proceso'], 3)
+        self.assertEqual(respuesta.context['resumen']['en_calidad'], 2)
+        self.assertEqual(respuesta.context['resumen']['finalizados'], 2)
         self.assertEqual(respuesta.context['resumen']['en_analisis'], 2)
         self.assertEqual(respuesta.context['resumen']['cerrados'], 1)
         metricas = {item['etiqueta']: item['valor'] for item in respuesta.context['metricas_admin']}
         self.assertEqual(metricas, {
-            'Total hallazgos': 4,
-            'Pendientes': 3,
-            'En análisis': 2,
-            'Cerrados': 1,
+            'Total hallazgos': 7,
+            'En proceso': 3,
+            'En Calidad': 2,
+            'Cerrados': 2,
         })
+        self.assertEqual(sum(metricas[nombre] for nombre in ('En proceso', 'En Calidad', 'Cerrados')), 7)
         self.assertContains(
             respuesta,
-            f"?estado={BuscarHallazgoForm.ESTADO_PENDIENTES}",
+            "?estado=__EN_PROCESO__",
         )
         self.assertContains(
             respuesta,
-            f"?estado={BuscarHallazgoForm.ESTADO_ANALISIS}",
+            "?estado=__EN_CALIDAD__",
         )
-        self.assertContains(respuesta, "?estado=CERRADO")
+        self.assertContains(respuesta, "?estado=__CERRADOS__")
 
-        pendientes = self.client.get(reverse('hallazgo_buscar'), {
-            'estado': BuscarHallazgoForm.ESTADO_PENDIENTES,
+        en_proceso = self.client.get(reverse('hallazgo_buscar'), {
+            'estado': '__EN_PROCESO__',
         })
-        self.assertEqual(pendientes.context['page_obj'].paginator.count, 3)
+        self.assertEqual(en_proceso.context['page_obj'].paginator.count, 3)
         self.assertEqual(
-            pendientes.context['form']['estado'].value(),
-            BuscarHallazgoForm.ESTADO_PENDIENTES,
+            en_proceso.context['form']['estado'].value(),
+            '__EN_PROCESO__',
         )
 
-        en_analisis = self.client.get(reverse('hallazgo_buscar'), {
-            'estado': BuscarHallazgoForm.ESTADO_ANALISIS,
+        en_calidad = self.client.get(reverse('hallazgo_buscar'), {
+            'estado': '__EN_CALIDAD__',
         })
-        self.assertEqual(en_analisis.context['page_obj'].paginator.count, 2)
+        self.assertEqual(en_calidad.context['page_obj'].paginator.count, 2)
 
-        cerrados = self.client.get(reverse('hallazgo_buscar'), {'estado': 'CERRADO'})
-        self.assertEqual(cerrados.context['page_obj'].paginator.count, 1)
+        cerrados = self.client.get(reverse('hallazgo_buscar'), {'estado': '__CERRADOS__'})
+        self.assertEqual(cerrados.context['page_obj'].paginator.count, 2)
+        self.assertContains(en_proceso, 'En proceso')
+        self.assertContains(en_proceso, 'En Calidad')
+        self.assertContains(en_proceso, 'Cerrados')
+        self.assertNotContains(en_proceso, 'Pendientes (requieren atención)')
 
     def test_seguimiento_filtra_por_fuente_para_usuario_validador_y_administrador(self):
         fuente_operacion = FuenteDeteccion.objects.get(codigo='OPERACION')
@@ -1823,11 +1835,10 @@ class Recorridos(TestCase):
 
         self.client.force_login(self.calidad)
         panel_calidad = self.client.get(reverse('inicio'))
-        self.assertContains(panel_calidad, '?estado=EN_VERIFICACION')
-        self.assertNotContains(panel_calidad, '?estado=PENDIENTE_VALIDACION')
+        self.assertContains(panel_calidad, '?estado=__EN_CALIDAD__')
         bandeja_calidad = self.client.get(
             reverse('hallazgo_buscar'),
-            {'estado': 'EN_VERIFICACION'},
+            {'estado': '__EN_CALIDAD__'},
         )
         self.assertContains(bandeja_calidad, hallazgo.codigo)
 
@@ -2011,7 +2022,7 @@ class Recorridos(TestCase):
             accion="eliminar",
         ).exists())
 
-    def test_filtro_muestra_solo_estados_con_hallazgos_visibles(self):
+    def test_filtro_muestra_las_tres_agrupaciones_de_estado(self):
         hallazgo = self.crear()
         Hallazgo.objects.filter(pk=hallazgo.pk).update(estado="EN_ANALISIS")
         self.client.force_login(self.admin)
@@ -2020,19 +2031,20 @@ class Recorridos(TestCase):
 
         self.assertContains(
             pagina,
-            '<option value="EN_ANALISIS">En análisis</option>',
+            '<option value="__EN_PROCESO__">En proceso</option>',
             html=True,
         )
-        self.assertNotContains(
+        self.assertContains(
             pagina,
-            '<option value="PBI_EN_GESTION">PBI en gestión</option>',
+            '<option value="__EN_CALIDAD__">En Calidad</option>',
             html=True,
         )
-        self.assertNotContains(
+        self.assertContains(
             pagina,
-            '<option value="CERRADO">Cerrado</option>',
+            '<option value="__CERRADOS__">Cerrados</option>',
             html=True,
         )
+        self.assertNotContains(pagina, '<option value="EN_ANALISIS">', html=False)
 
     def test_administrador_elimina_varios_hallazgos_con_confirmacion(self):
         primero = self.crear(titulo="Primer hallazgo para eliminación múltiple")
