@@ -32,6 +32,15 @@ def es_participante_hallazgo(usuario, hallazgo):
     )
 
 
+def es_jefe_del_reportante(usuario, hallazgo):
+    """Permite consultar el caso al jefe directo de quien lo registró."""
+    return bool(
+        usuario.is_authenticated
+        and usuario.is_active
+        and hallazgo.registrado_por.jefe_id == usuario.pk
+    )
+
+
 def puede_gestionar(usuario, hallazgo):
     if not usuario.is_authenticated or not usuario.is_active:
         return False
@@ -48,6 +57,8 @@ def puede_ver(usuario, hallazgo):
     if tiene_permiso(usuario, "ver_todos_hallazgos"):
         return True
     if usuario.pk in (hallazgo.registrado_por_id, hallazgo.responsable_id):
+        return True
+    if es_jefe_del_reportante(usuario, hallazgo):
         return True
     if es_validador(usuario) and asignado_al_proceso(usuario, hallazgo):
         return True

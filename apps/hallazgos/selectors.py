@@ -18,7 +18,8 @@ def hallazgos_visibles(usuario):
         return consulta.none()
     if usuario.has_perm("accounts.ver_todos_hallazgos"):
         return consulta
-    alcance = (Q(registrado_por=usuario) | Q(responsable=usuario) | Q(ciclos__acciones__responsable=usuario)
+    alcance = (Q(registrado_por=usuario) | Q(responsable=usuario)
+               | Q(registrado_por__jefe=usuario) | Q(ciclos__acciones__responsable=usuario)
                | Q(historial__accion="SOLICITUD_REPROGRAMACION",
                    historial__metadata_json__aprobador_id=usuario.pk))
     if usuario.has_perm("accounts.validar_hallazgo"):

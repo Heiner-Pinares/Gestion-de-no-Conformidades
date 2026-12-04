@@ -832,6 +832,49 @@ class Recorridos(TestCase):
             respuesta = self.client.get(reverse('hallazgo_accion', args=[h.pk]))
             self.assertEqual(respuesta.status_code, 200)
 
+    def test_jefe_directo_consulta_hallazgos_del_trabajador_sin_poder_modificarlos(self):
+        jefe = Usuario.objects.create_user(
+            'jefe.directo', password='ClaveSoloParaTests-2026!',
+        )
+        jefe.add_role('USUARIO')
+        jefe_superior = Usuario.objects.create_user(
+            'jefe.superior', password='ClaveSoloParaTests-2026!',
+        )
+        jefe_superior.add_role('USUARIO')
+        jefe.jefe = jefe_superior
+        jefe.save(update_fields=['jefe'])
+        self.usuario.jefe = jefe
+        self.usuario.save(update_fields=['jefe'])
+        h = self.crear()
+
+        imagen = BytesIO()
+        Image.new('RGB', (2, 2)).save(imagen, format='PNG')
+        evidencia = EvidenciaService.subir(
+            usuario=self.usuario,
+            hallazgo=h,
+            archivo=SimpleUploadedFile('evidencia.png', imagen.getvalue()),
+        )
+
+        self.assertTrue(puede_ver(jefe, h))
+        self.assertTrue(hallazgos_visibles(jefe).filter(pk=h.pk).exists())
+        self.assertFalse(puede_gestionar(jefe, h))
+        self.assertFalse(puede_ver(jefe_superior, h))
+        self.assertFalse(hallazgos_visibles(jefe_superior).filter(pk=h.pk).exists())
+
+        self.client.force_login(jefe)
+        detalle = self.client.get(reverse('hallazgo_detalle', args=[h.pk]))
+        self.assertEqual(detalle.status_code, 200)
+        self.assertContains(detalle, h.codigo)
+        self.assertNotContains(detalle, 'Corregir identificación')
+        self.assertEqual(
+            self.client.get(reverse('evidencia_descargar', args=[evidencia.pk])).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(reverse('hallazgo_editar', args=[h.pk])).status_code,
+            403,
+        )
+
     def test_responsable_asignado_sin_rol_puede_gestionar_el_hallazgo_existente(self):
         responsable = Usuario.objects.create_user(
             'responsable.asignado',
