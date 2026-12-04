@@ -24,3 +24,19 @@ GRUPOS_ESTADO = [
     (GRUPO_EN_CALIDAD, "En Calidad"),
     (GRUPO_CERRADOS, "Cerrados"),
 ]
+
+
+def grupo_estado_hallazgo(estado):
+    if estado in ESTADOS_EN_CALIDAD:
+        return "EN_CALIDAD"
+    if estado in ESTADOS_FINALIZADOS:
+        return "CERRADO"
+    return "EN_PROCESO"
+
+
+def etiqueta_grupo_estado(estado):
+    return {
+        "EN_PROCESO": "En proceso",
+        "EN_CALIDAD": "En Calidad",
+        "CERRADO": "Cerrados",
+    }[grupo_estado_hallazgo(estado)]

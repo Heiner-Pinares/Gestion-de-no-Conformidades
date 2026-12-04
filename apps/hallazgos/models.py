@@ -93,6 +93,16 @@ class Hallazgo(models.Model):
     def ciclo_actual(self):
         return self.ciclos.order_by("-numero").first()
 
+    @property
+    def grupo_estado(self):
+        from .estados import grupo_estado_hallazgo
+        return grupo_estado_hallazgo(self.estado)
+
+    @property
+    def estado_resumen(self):
+        from .estados import etiqueta_grupo_estado
+        return etiqueta_grupo_estado(self.estado)
+
     def __str__(self):
         return self.codigo
 

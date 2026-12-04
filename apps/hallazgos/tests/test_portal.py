@@ -1420,9 +1420,12 @@ class Recorridos(TestCase):
             'estado': '__EN_CALIDAD__',
         })
         self.assertEqual(en_calidad.context['page_obj'].paginator.count, 2)
+        self.assertContains(en_calidad, '>En Calidad</span>', count=2, html=False)
 
         cerrados = self.client.get(reverse('hallazgo_buscar'), {'estado': '__CERRADOS__'})
         self.assertEqual(cerrados.context['page_obj'].paginator.count, 2)
+        self.assertContains(cerrados, '>Cerrados</span>', count=2, html=False)
+        self.assertContains(en_proceso, '>En proceso</span>', count=3, html=False)
         self.assertContains(en_proceso, 'En proceso')
         self.assertContains(en_proceso, 'En Calidad')
         self.assertContains(en_proceso, 'Cerrados')

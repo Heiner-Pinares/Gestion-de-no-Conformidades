@@ -54,7 +54,7 @@
                 <td>{{ caso.fecha_registro|date:'d/m/Y' }}</td>
                 <td class="code"><a href="{% url 'hallazgo_detalle' caso.pk %}">{{ caso.codigo }}</a></td>
                 <td title="{{ caso.titulo }}">{{ caso.titulo|truncatechars:54 }}</td>
-                <td><span class="admin-state {% if caso.estado == 'CERRADO' %}active{% elif caso.estado == 'DEVUELTO' or caso.estado == 'CANCELADO' %}returned{% elif caso.estado == 'PENDIENTE_VALIDACION' %}pending{% else %}review{% endif %}">{{ caso.get_estado_display }}</span></td>
+                <td><span class="admin-state {% if caso.grupo_estado == 'CERRADO' %}active{% elif caso.grupo_estado == 'EN_CALIDAD' %}pending{% else %}review{% endif %}">{{ caso.estado_resumen }}</span></td>
                 <td>{{ caso.responsable.get_full_name|default:caso.responsable.username|truncatechars:32 }}</td>
                 <td class="admin-movement-action"><a href="{% url 'hallazgo_detalle' caso.pk %}">Ver&nbsp; →</a><span aria-hidden="true">{% include 'includes/admin_icon.html' with icon='more' %}</span></td>
               </tr>

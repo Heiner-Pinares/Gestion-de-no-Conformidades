@@ -42,7 +42,7 @@
               <td>{{ caso.proceso }}</td>
               <td>{{ caso.titulo|truncatechars:48 }}</td>
               <td>{{ caso.responsable.get_full_name|default:caso.responsable.username }}</td>
-              <td><span class="admin-state {% if caso.estado == 'CERRADO' %}active{% elif caso.estado == 'DEVUELTO' or caso.estado == 'CANCELADO' %}returned{% elif caso.estado == 'EN_VERIFICACION' %}pending{% else %}review{% endif %}">{{ caso.get_estado_display }}</span></td>
+              <td><span class="admin-state {% if caso.grupo_estado == 'CERRADO' %}active{% elif caso.grupo_estado == 'EN_CALIDAD' %}pending{% else %}review{% endif %}">{{ caso.estado_resumen }}</span></td>
               <td>{{ caso.fecha_registro|date:'d/m/Y' }}</td>
               <td class="admin-actions">{% if caso.estado == 'CERRADO' %}<a class="admin-action-link" href="{% url 'hallazgo_plantilla_descargar' caso.pk 'solicitud' %}" aria-label="Descargar solicitud de acción correctiva de {{ caso.codigo }}">↓ Solicitud AC</a><a class="admin-action-link" href="{% url 'hallazgo_plantilla_descargar' caso.pk 'matriz' %}" aria-label="Descargar matriz de control de {{ caso.codigo }}">↓ Matriz</a>{% else %}<span class="muted">Disponible al cerrar</span>{% endif %}</td>
               <td class="admin-actions"><a class="admin-action-link" href="{% url 'hallazgo_detalle' caso.pk %}">Ver</a><button class="admin-action-link danger" type="button" data-delete-open data-delete-url="{% url 'hallazgo_eliminar' caso.pk %}" data-delete-code="{{ caso.codigo|escape }}" data-delete-title="{{ caso.titulo|escape }}">Eliminar</button></td>
