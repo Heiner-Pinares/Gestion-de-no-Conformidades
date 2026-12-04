@@ -308,7 +308,7 @@ def hallazgo_buscar(request):
             qs = qs.filter(estado__in=["EN_ANALISIS", "PBI_EN_GESTION"])
         elif estado:
             qs = qs.filter(estado=estado)
-        for nombre in ("tipo_registro", "proceso"):
+        for nombre in ("tipo_registro", "proceso", "fuente_deteccion"):
             if datos.get(nombre):
                 qs = qs.filter(**{nombre: datos[nombre]})
         if datos.get("fecha_desde"):

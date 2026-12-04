@@ -29,7 +29,7 @@ def registro_general(request):
         datos = form.cleaned_data
         if datos.get("codigo"):
             hallazgos = hallazgos.filter(Q(codigo__icontains=datos["codigo"]) | Q(titulo__icontains=datos["codigo"]))
-        for campo in ("estado", "tipo_registro", "proceso"):
+        for campo in ("estado", "tipo_registro", "proceso", "fuente_deteccion"):
             if datos.get(campo):
                 hallazgos = hallazgos.filter(**{campo: datos[campo]})
         if datos.get("fecha_desde"):

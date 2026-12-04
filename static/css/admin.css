@@ -121,7 +121,7 @@ html{max-width:100%;overflow-x:hidden}
 
 /* Bandeja de hallazgos: filtros en una línea y tabla de lectura cómoda. */
 .admin-hallazgos-filter-scroll{max-width:100%;margin-bottom:16px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-.admin-filter.admin-hallazgos-filter{grid-template-columns:minmax(200px,1.45fr) repeat(3,minmax(150px,1fr)) repeat(2,minmax(145px,.8fr)) max-content;min-width:1180px;margin:0;gap:12px;padding:17px}
+.admin-filter.admin-hallazgos-filter{grid-template-columns:minmax(200px,1.45fr) repeat(4,minmax(150px,1fr)) repeat(2,minmax(145px,.8fr)) max-content;min-width:1340px;margin:0;gap:12px;padding:17px}
 .admin-hallazgos-filter .field{min-width:0}
 .admin-hallazgos-filter label{font-size:13px;font-weight:750}
 .admin-hallazgos-filter .input,.admin-hallazgos-filter input,.admin-hallazgos-filter select{width:100%;font-size:15px}
@@ -145,7 +145,7 @@ html{max-width:100%;overflow-x:hidden}
 .admin-hallazgos-page .admin-list-footer{font-size:13.5px}
 
 @media(max-width:760px){
-  .admin-filter.admin-hallazgos-filter{min-width:1120px}
+  .admin-filter.admin-hallazgos-filter{min-width:1280px}
 }
 
 /* Validaciones: usa el mismo patrón visual de indicadores que el Inicio. */

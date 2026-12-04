@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from apps.catalogos.models import ConfiguracionImpacto, ConfiguracionUrgencia, MatrizPrioridad, PreguntaCausa, Proceso, TipoRegistro, Urgencia
+from apps.catalogos.models import ConfiguracionImpacto, ConfiguracionUrgencia, FuenteDeteccion, MatrizPrioridad, PreguntaCausa, Proceso, TipoRegistro, Urgencia
 from apps.catalogos.services import actividades_para, catalogo_identificacion
 from .estados import ESTADOS
 from .models import Accion, CicloTratamiento, ComunicacionHallazgo, EvaluacionEficacia, Hallazgo, PBI, SI_NO_NA
@@ -803,6 +803,11 @@ class BuscarHallazgoForm(EstiloForm, forms.Form):
     estado = forms.ChoiceField(choices=[("", "Todos")] + ESTADOS, required=False)
     tipo_registro = forms.ModelChoiceField(label="Tipo", queryset=TipoRegistro.objects.all(), required=False)
     proceso = forms.ModelChoiceField(queryset=Proceso.objects.all(), required=False)
+    fuente_deteccion = forms.ModelChoiceField(
+        label="Fuente de detección",
+        queryset=FuenteDeteccion.objects.all(),
+        required=False,
+    )
     fecha_desde = forms.DateField(required=False, widget=FECHA)
     fecha_hasta = forms.DateField(required=False, widget=FECHA)
 

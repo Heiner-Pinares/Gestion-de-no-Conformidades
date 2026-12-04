@@ -1416,6 +1416,36 @@ class Recorridos(TestCase):
         cerrados = self.client.get(reverse('hallazgo_buscar'), {'estado': 'CERRADO'})
         self.assertEqual(cerrados.context['page_obj'].paginator.count, 1)
 
+    def test_seguimiento_filtra_por_fuente_para_usuario_validador_y_administrador(self):
+        fuente_operacion = FuenteDeteccion.objects.get(codigo='OPERACION')
+        fuente_auditoria = FuenteDeteccion.objects.create(
+            codigo='AUDITORIA_FILTRO', nombre='Auditoría para filtro', activo=True,
+        )
+        esperado = self.crear(
+            titulo='Hallazgo de fuente operación',
+            fuente_deteccion=fuente_operacion,
+        )
+        descartado = self.crear(
+            titulo='Hallazgo de fuente auditoría',
+            fuente_deteccion=fuente_auditoria,
+        )
+
+        for usuario in (self.usuario, self.calidad, self.admin):
+            self.client.force_login(usuario)
+            respuesta = self.client.get(reverse('hallazgo_buscar'), {
+                'fuente_deteccion': fuente_operacion.pk,
+            })
+
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(respuesta.context['page_obj'].paginator.count, 1)
+            self.assertEqual(
+                respuesta.context['form']['fuente_deteccion'].value(),
+                str(fuente_operacion.pk),
+            )
+            self.assertContains(respuesta, 'Fuente de detección')
+            self.assertContains(respuesta, esperado.codigo)
+            self.assertNotContains(respuesta, descartado.codigo)
+
     def test_post_registro_no_acepta_estado_sac_del_cliente(self):
         d=self.datos();d={k:(v.pk if hasattr(v,'pk') else v) for k,v in d.items()};d.update(aplica_impacto='on',codigo='SAC-FALSO',estado='CERRADO')
         self.client.force_login(self.usuario);r=self.client.post(reverse('hallazgo_crear'),d)
